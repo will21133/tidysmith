@@ -279,6 +279,8 @@ const APPLY: { [K in Step['op']]: Apply<K> } = {
           const nums = c.values.filter((v) => typeof v === 'number').length;
           if (nums > c.values.filter((v) => typeof v === 'string').length) value = Number(value.trim());
         }
+        if (s.was !== undefined && values[r] !== s.was && values[r] !== value)
+          rep.warnings.push({ en: `Row ${s.row + 1} of “${c.name}” was ${JSON.stringify(values[r])}, not ${JSON.stringify(s.was)} as when this edit was made (different data?).`, zh: `“${c.name}”第 ${s.row + 1} 行原为 ${JSON.stringify(values[r])}，与做这次修改时的 ${JSON.stringify(s.was)} 不同（数据换了吗？）。` });
         if (values[r] !== value) {
           rep.changed = 1;
           rep.samples = [{ column: c.name, before: values[r], after: value }];
@@ -398,6 +400,7 @@ const APPLY: { [K in Step['op']]: Apply<K> } = {
     const columns = [...t.columns.slice(0, i + (s.keepOriginal ? 1 : 0)), ...added, ...t.columns.slice(i + 1)];
     rep.columnsDelta = added.length - (s.keepOriginal ? 0 : 1);
     rep.changed = parts.filter((p) => p.length > 1).length;
+    for (let r = 0; r < parts.length && rep.samples.length < 4; r++) if (parts[r].length > 1) rep.samples.push({ column: base, before: t.columns[i].values[r], after: parts[r].join(' | ') });
     return { columns, src: t.src };
   },
 
@@ -418,6 +421,7 @@ const APPLY: { [K in Step['op']]: Apply<K> } = {
     columns.splice(s.keepOriginal ? Math.max(...idx) + 1 : before, 0, { name, values });
     rep.columnsDelta = 1 - (s.keepOriginal ? 0 : idx.length);
     rep.changed = values.filter((v) => v !== null).length;
+    for (let r = 0; r < values.length && rep.samples.length < 4; r++) if (values[r] !== null) rep.samples.push({ column: name, before: idx.map((i) => cellText(t.columns[i].values[r])).join(' | '), after: values[r] });
     return { columns, src: t.src };
   },
 
@@ -473,6 +477,11 @@ const APPLY: { [K in Step['op']]: Apply<K> } = {
 /** Fill in what a step should remember about the table it was made on (the header names of header_row). */
 export function completeStep(t: Table, s: Step): Step {
   if (s.op === 'header_row' && !s.names.length && s.row < t.src.length) return { ...s, names: t.columns.map((c) => cellText(c.values[s.row])).filter((x) => x.trim() !== '') };
+  if (s.op === 'set_cell' && s.was === undefined) {
+    const r = t.src.indexOf(s.row);
+    const c = t.columns.findIndex((x) => x.name === s.column);
+    if (r >= 0 && c >= 0) return { ...s, was: t.columns[c].values[r] ?? null };
+  }
   return s;
 }
 

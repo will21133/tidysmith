@@ -42,7 +42,7 @@ export function Section({ title, children, open: initial = true, extra, id }: { 
 }
 
 /** Text input that commits on blur or Enter, so typing does not create an undo step per key. */
-export function TextInput({ value, onChange, placeholder, autoFocus, className }: { value: string; onChange: (v: string) => void; placeholder?: string; autoFocus?: boolean; className?: string }) {
+export function TextInput({ value, onChange, placeholder, autoFocus, className, live }: { value: string; onChange: (v: string) => void; placeholder?: string; autoFocus?: boolean; className?: string; live?: boolean }) {
   const [v, setV] = useState(value);
   const focused = useRef(false);
   useEffect(() => {
@@ -63,7 +63,11 @@ export function TextInput({ value, onChange, placeholder, autoFocus, className }
         focused.current = false;
         commit();
       }}
-      onChange={(e) => setV(e.target.value)}
+      onChange={(e) => {
+        setV(e.target.value);
+        // Live inputs (step forms) update their preview on every keystroke
+        if (live) onChange(e.target.value);
+      }}
       onKeyDown={(e) => {
         if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
         if (e.key === 'Escape') {

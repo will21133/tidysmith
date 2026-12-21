@@ -322,7 +322,7 @@ export function Editor({ id, onBack }: { id: string; onBack: () => void }) {
     if (rep.removed) parts.push(t('rowsRemoved', { n: rep.removed }));
     if (rep.columnsDelta > 0) parts.push(t('colsAdded', { n: rep.columnsDelta }));
     if (rep.columnsDelta < 0) parts.push(t('colsRemoved', { n: -rep.columnsDelta }));
-    if (rep.changed && !rep.removed) parts.push(t('cellsChanged', { n: rep.changed.toLocaleString() }));
+    if (rep.changed && !rep.removed) parts.push(rep.changed === 1 ? t('cellChanged1') : t('cellsChanged', { n: rep.changed.toLocaleString() }));
     return parts.join(' · ');
   };
 
@@ -446,7 +446,17 @@ export function Editor({ id, onBack }: { id: string; onBack: () => void }) {
                       { label: t('removeStep'), danger: true, run: () => (change((x) => ({ ...x, steps: x.steps.filter((y) => y.id !== s.id) })), setViewAt(null)) },
                     ]}
                   />
-                  <button type="button" className="icon-btn" title={t('removeStep')} aria-label={t('removeStep')} onClick={() => (change((x) => ({ ...x, steps: x.steps.filter((y) => y.id !== s.id) })), setViewAt(null))}>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    title={t('removeStep')}
+                    aria-label={t('removeStep')}
+                    onClick={() => {
+                      change((x) => ({ ...x, steps: x.steps.filter((y) => y.id !== s.id) }));
+                      setViewAt(null);
+                      toast(t('stepRemoved'), 'info', { label: t('undo'), run: undo });
+                    }}
+                  >
                     <X size={13} />
                   </button>
                 </span>

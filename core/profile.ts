@@ -89,7 +89,9 @@ export function profileColumn(t: Table, i: number, topN = 10): ColumnProfile {
     issues.push({ kind: 'spaces', count: spaces, en: `${spaces} value(s) have extra spaces`, zh: `${spaces} 个值有多余空格`, examples: spaceEx, fix: { op: 'trim' } });
   if (missingTok)
     issues.push({ kind: 'missing_tokens', count: missingTok, en: `${missingTok} value(s) look like “missing” (${[...missingEx].slice(0, 4).join(', ')})`, zh: `${missingTok} 个值表示缺失（${[...missingEx].slice(0, 4).join('、')}）`, examples: [...missingEx].slice(0, 3), fix: { op: 'missing' } });
-  if (counts.numericText && numberish >= (filled - missingTok) * 0.6)
+  // Identifiers, codes and phone numbers are often meant to stay text
+  const idLike = /(^|\b|_)(id|no|nr|code|zip|postcode|postal|phone|tel|mobile|sku|isbn)(\b|_|$)|编号|代码|号码|电话|手机|邮编|学号|工号/i.test(c.name);
+  if (counts.numericText && numberish >= (filled - missingTok) * 0.6 && !idLike)
     issues.push({ kind: 'numbers_as_text', count: counts.numericText, en: `${counts.numericText} number(s) stored as text`, zh: `${counts.numericText} 个数字以文字形式保存`, examples: numericTextEx, fix: { op: 'to_number' } });
   if (writtenDates && counts.date >= (filled - missingTok) * 0.6)
     issues.push({ kind: 'dates_as_text', count: writtenDates, en: `${writtenDates} date(s) not in YYYY-MM-DD form`, zh: `${writtenDates} 个日期不是 YYYY-MM-DD 格式`, examples: dateEx, fix: { op: 'to_date' } });

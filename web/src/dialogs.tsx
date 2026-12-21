@@ -224,7 +224,7 @@ export function ClusterDialog({ table, column, onApply, onClose }: { table: Tabl
                   <td>
                     {c.values.map((v) => (
                       <div key={v.value} className="cluster-value">
-                        <button type="button" className="link" title={t('mergeTo')} onClick={() => setChosen((s) => ({ ...s, [i]: { on: true, to: v.value.trim() } }))}>
+                        <button type="button" className="cluster-pick" title={t('mergeTo')} onClick={() => setChosen((s) => ({ ...s, [i]: { on: true, to: v.value.trim() } }))}>
                           {v.value === v.value.trim() ? v.value : `“${v.value}”`}
                         </button>
                         <span className="muted small">{v.count}</span>

@@ -70,8 +70,10 @@ export function stepTitle(s: Step, lang: Lang): string {
       const more = s.mapping.length > 3 ? (zh ? `；等 ${s.mapping.length} 组` : `; ${s.mapping.length} groups in all`) : '';
       return zh ? `统一 ${q(s.column, lang)} 中的写法：${shown}${more}` : `Merge spellings in ${q(s.column, lang)}: ${shown}${more}`;
     }
-    case 'set_cell':
-      return zh ? `将 ${q(s.column, lang)} 第 ${s.row + 1} 行改为 ${q(String(s.value ?? ''), lang)}` : `Set ${q(s.column, lang)} in row ${s.row + 1} to ${q(String(s.value ?? ''), lang)}`;
+    case 'set_cell': {
+      const was = s.was === undefined ? '' : zh ? `（原为 ${q(String(s.was ?? ''), lang)}）` : ` (was ${q(String(s.was ?? ''), lang)})`;
+      return zh ? `将 ${q(s.column, lang)} 中原始数据第 ${s.row + 1} 行改为 ${q(String(s.value ?? ''), lang)}${was}` : `Set ${q(s.column, lang)} in original row ${s.row + 1} to ${q(String(s.value ?? ''), lang)}${was}`;
+    }
     case 'drop_empty_rows':
       return zh ? '删除空行' : 'Remove empty rows';
     case 'dedupe':

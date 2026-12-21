@@ -97,3 +97,16 @@ test('duplicate removal shows which rows went; automatic date order is explained
   const r = applyRecipe(table({ d: ['15/03/2024', '06/03/2024'] }), [makeStep({ op: 'to_date' })]);
   assert.ok(r.reports[0].warnings.some((w) => /read as day\/month\/year/.test(w.en)));
 });
+
+test('interface round: cell edits remember the old value; ID columns; merge and split examples', () => {
+  const t = table({ name: ['Ana Lopez', 'Ben'], 'Order ID': ['1001', '1002'] });
+  const s = completeStep(t, makeStep({ op: 'set_cell', column: 'name', row: 0, value: 'Ana López' }));
+  assert.equal(s.op === 'set_cell' && s.was, 'Ana Lopez');
+  const other = applyStep(table({ name: ['Zoe', 'Ben'] }), s);
+  assert.match(other.report.warnings[0].en, /not "Ana Lopez" as when this edit was made/);
+  assert.ok(!profileColumn(t, 1).issues.some((x) => x.kind === 'numbers_as_text'), 'IDs stay text without a warning');
+  const m = applyStep(table({ a: ['x', 'y'], b: ['1', '2'] }), makeStep({ op: 'merge', columns: ['a', 'b'], name: 'ab' }));
+  assert.deepEqual(m.report.samples[0], { column: 'ab', before: 'x | 1', after: 'x 1' });
+  const sp = applyStep(table({ a: ['x-1', 'y'] }), makeStep({ op: 'split', column: 'a', separator: '-' }));
+  assert.equal(sp.report.samples.length, 1);
+});

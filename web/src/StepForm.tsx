@@ -6,7 +6,7 @@ import { errText, loc, t, type Key } from './i18n.ts';
 import { Check, NumberInput, Row, Segmented, Select, TextInput } from './ui.tsx';
 
 const COLUMN_OPS: StepOp[] = ['trim', 'case', 'replace', 'missing', 'to_number', 'to_date', 'to_text', 'fill'];
-const DEFAULT_TOKENS = ['NA', 'N/A', 'n/a', 'na', 'NaN', 'null', 'NULL', 'None', '-', '--', '?', '#N/A', '无', '缺失'];
+const DEFAULT_TOKENS = ['NA', 'N/A', '-', '?', 'n/a', 'na', 'NaN', 'null', 'NULL', 'None', '--', '#N/A', '无', '缺失'];
 
 export const OP_LABEL: Record<StepOp, Key> = {
   trim: 'opTrim',
@@ -98,8 +98,16 @@ export function StepForm({
   onCancel: () => void;
 }) {
   const [d, setD] = useState<Record<string, any>>(() => defaults(op, table, column));
-  const set = (k: string, v: unknown) => setD((x) => ({ ...x, [k]: v }));
-  useEffect(() => setD(defaults(op, table, column)), [op, column]);
+  // Messages about missing input wait until the user has started filling the form
+  const [touched, setTouched] = useState(false);
+  const set = (k: string, v: unknown) => {
+    setTouched(true);
+    setD((x) => ({ ...x, [k]: v }));
+  };
+  useEffect(() => {
+    setD(defaults(op, table, column));
+    setTouched(false);
+  }, [op, column]);
 
   const built = useMemo((): { step: Step | null; error: string | null; preview: Preview | null } => {
     try {
@@ -190,10 +198,10 @@ export function StepForm({
         <>
           {scope}
           <Row label={t('find')}>
-            <TextInput value={d.find} onChange={(v) => set('find', v)} autoFocus />
+            <TextInput live value={d.find} onChange={(v) => set('find', v)} autoFocus />
           </Row>
           <Row label={t('replaceWith')}>
-            <TextInput value={d.replace} onChange={(v) => set('replace', v)} />
+            <TextInput live value={d.replace} onChange={(v) => set('replace', v)} />
           </Row>
           <div className="checks col">
             <Check label={t('matchCase')} checked={d.matchCase} onChange={(v) => set('matchCase', v)} />
@@ -304,7 +312,7 @@ export function StepForm({
           </Row>
           {d.mode === 'value' && (
             <Row label={t('value')}>
-              <TextInput value={d.value} onChange={(v) => set('value', v)} autoFocus />
+              <TextInput live value={d.value} onChange={(v) => set('value', v)} autoFocus />
             </Row>
           )}
         </>
@@ -320,7 +328,7 @@ export function StepForm({
           </Row>
           {needs && (
             <Row label={t('value')}>
-              <TextInput value={d.value} onChange={(v) => set('value', v)} autoFocus />
+              <TextInput live value={d.value} onChange={(v) => set('value', v)} autoFocus />
             </Row>
           )}
           <Row label={t('action')}>
@@ -360,7 +368,7 @@ export function StepForm({
           {colSelect('column')}
           <Row label={t('separator')}>
             <div className="sep-row">
-              <TextInput value={d.separator} onChange={(v) => set('separator', v)} />
+              <TextInput live value={d.separator} onChange={(v) => set('separator', v)} />
               {[',', ';', ' ', '/', '-', '|'].map((s) => (
                 <button type="button" key={s} className={`btn small${d.separator === s ? ' primary' : ''}`} onClick={() => set('separator', s)}>
                   {s === ' ' ? '␣' : s}
@@ -372,7 +380,7 @@ export function StepForm({
             <NumberInput value={d.maxParts} min={2} max={50} step={1} suffix={t('parts')} onChange={(v) => v !== null && set('maxParts', Math.round(v))} />
           </Row>
           <Row label={t('newNames')}>
-            <TextInput value={(d.names as string[]).join(', ')} placeholder={t('newNamesHint')} onChange={(v) => set('names', v.split(',').map((x) => x.trim()).filter(Boolean))} />
+            <TextInput live value={(d.names as string[]).join(', ')} placeholder={t('newNamesHint')} onChange={(v) => set('names', v.split(',').map((x) => x.trim()).filter(Boolean))} />
           </Row>
           <div className="checks col">
             <Check label={t('regex')} checked={d.regex} onChange={(v) => set('regex', v)} />
@@ -386,10 +394,17 @@ export function StepForm({
         <>
           {pickColumns('columns', 2)}
           <Row label={t('separator')}>
-            <TextInput value={d.separator} onChange={(v) => set('separator', v)} />
+            <div className="sep-row">
+              <TextInput live value={d.separator} onChange={(v) => set('separator', v)} />
+              {[' ', ', ', '-', '/', ''].map((s0) => (
+                <button type="button" key={s0 || 'none'} className={`btn small${d.separator === s0 ? ' primary' : ''}`} onClick={() => set('separator', s0)}>
+                  {s0 === ' ' ? '␣' : s0 === '' ? '∅' : s0.trim() || s0}
+                </button>
+              ))}
+            </div>
           </Row>
           <Row label={t('newName')}>
-            <TextInput value={d.name} onChange={(v) => set('name', v)} />
+            <TextInput live value={d.name} onChange={(v) => set('name', v)} />
           </Row>
           <div className="checks col">
             <Check label={t('skipEmpty')} checked={d.skipEmpty} onChange={(v) => set('skipEmpty', v)} />
@@ -401,7 +416,7 @@ export function StepForm({
     case 'rename':
       body = (
         <Row label={t('newName')}>
-          <TextInput value={d.to} onChange={(v) => set('to', v)} autoFocus />
+          <TextInput live value={d.to} onChange={(v) => set('to', v)} autoFocus />
         </Row>
       );
       break;
@@ -454,9 +469,9 @@ export function StepForm({
     <div className="step-form">
       <h3>{t(OP_LABEL[op])}</h3>
       {body}
-      <div className={`preview-box${built.error ? ' error' : ''}`}>
+      <div className={`preview-box${built.error && touched ? ' error' : ''}`}>
         {built.error ? (
-          <span>{built.error}</span>
+          touched ? <span>{built.error}</span> : <span className="muted">{t('fillForm')}</span>
         ) : rep ? (
           <>
             <strong>

@@ -116,7 +116,7 @@ export function DataGrid({
               key={c}
               className={`dgrid-colhead${selected === c ? ' selected' : ''}`}
               style={{ left: NUM_W + c * COL_W, width: COL_W }}
-              onClick={() => onSelect(selected === c ? null : c)}
+              onClick={() => onSelect(c)}
               title={table.columns[c].name}
             >
               <span className={`badge k-${kinds[c]}`}>{BADGE[kinds[c]]}</span>

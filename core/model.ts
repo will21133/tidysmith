@@ -76,7 +76,7 @@ export const stepSchema = z.discriminatedUnion('op', [
     matchCase: z.boolean().default(true),
     wholeCell: z.boolean().default(false),
   }),
-  z.object({ ...base, op: z.literal('missing'), ...target, tokens: z.array(z.string().max(100)).max(100).default(['NA', 'N/A', 'n/a', 'na', 'NaN', 'null', 'NULL', 'None', '-', '--', '?', '#N/A', '无', '缺失']) }),
+  z.object({ ...base, op: z.literal('missing'), ...target, tokens: z.array(z.string().max(100)).max(100).default(['NA', 'N/A', '-', '?', 'n/a', 'na', 'NaN', 'null', 'NULL', 'None', '--', '#N/A', '无', '缺失']) }),
   z.object({
     ...base,
     op: z.literal('to_number'),
@@ -105,7 +105,16 @@ export const stepSchema = z.discriminatedUnion('op', [
     /** Also change spellings that differ only in case, spaces or punctuation (useful when the recipe is reused) */
     similar: z.boolean().default(true),
   }),
-  z.object({ ...base, op: z.literal('set_cell'), column: colName, row: z.number().int().min(0), value: z.union([z.string().max(10_000), z.number(), z.null()]) }),
+  z.object({
+    ...base,
+    op: z.literal('set_cell'),
+    column: colName,
+    /** Row in the original data (0-based), so the edit follows the row through sorting and filtering */
+    row: z.number().int().min(0),
+    value: z.union([z.string().max(10_000), z.number(), z.null()]),
+    /** The value before the edit, to describe it and to notice different data when the recipe is reused */
+    was: z.union([z.string().max(10_000), z.number(), z.null()]).optional(),
+  }),
   z.object({ ...base, op: z.literal('drop_empty_rows') }),
   z.object({ ...base, op: z.literal('dedupe'), ...target, keep: z.enum(['first', 'last']).default('first'), ignoreCase: z.boolean().default(false) }),
   z.object({
