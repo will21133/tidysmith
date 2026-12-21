@@ -89,10 +89,13 @@ export function detectDelimiter(text: string): string {
   let bestScore = 0;
   for (const d of ['\t', ',', ';', '|']) {
     const counts = lines.map((l) => splitDelimited(l, d)[0]?.length ?? 1);
-    const first = counts[0];
-    if (first < 2) continue;
-    const consistent = counts.filter((c) => c === first).length / counts.length;
-    const s = first * consistent * consistent;
+    // The most common field count (a title line above the header does not decide)
+    const freq = new Map<number, number>();
+    for (const c of counts) freq.set(c, (freq.get(c) ?? 0) + 1);
+    const [mode, n] = [...freq.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0];
+    if (mode < 2) continue;
+    const consistent = n / counts.length;
+    const s = mode * consistent * consistent;
     if (s > bestScore + 1e-9) {
       best = d;
       bestScore = s;

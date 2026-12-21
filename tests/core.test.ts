@@ -194,7 +194,12 @@ test('profiles point at the problems and suggest steps', () => {
   const v = profileColumn(t, 3);
   assert.equal(v.numeric?.median, 2);
   const tp = profileTable(table({ a: ['x', null, 'x'], b: [1, null, 1] }));
-  assert.deepEqual(tp, { rows: 3, columns: 2, emptyRows: 1, duplicateRows: 1 });
+  assert.deepEqual(tp, { rows: 3, columns: 2, emptyRows: 1, duplicateRows: 1, headerRow: null });
+  // A title line above the header: the real header is suggested
+  const raw = parseDelimited('Export generated 2024-04-01\nID,Name,City\n1,Ann,Boston\n');
+  assert.equal(raw.delimiter, ',');
+  const titled = sourceTable({ name: 'x', encoding: '', delimiter: ',', sheet: '', columns: raw.header, rows: raw.rows });
+  assert.equal(profileTable(titled).headerRow, 0);
 });
 
 test('similar values: fingerprint, n-grams, edit distance', () => {

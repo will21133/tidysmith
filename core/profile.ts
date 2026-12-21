@@ -132,6 +132,24 @@ export interface TableProfile {
   columns: number;
   emptyRows: number;
   duplicateRows: number;
+  /** A data row that looks like the real column names (the file starts with a title or notes) */
+  headerRow: number | null;
+}
+
+/** Column names like A, B, C (or "B 2") were made up because the header cells were empty. */
+const madeUp = (n: string) => /^[A-Z]{1,2}( \d+)?$/.test(n);
+
+function findHeaderRow(t: Table): number | null {
+  if (t.columns.length < 2) return null;
+  const named = t.columns.filter((c) => !madeUp(c.name)).length;
+  if (named > t.columns.length / 2) return null;
+  // The first of the top rows where most cells are short, distinct text
+  for (let r = 0; r < Math.min(10, t.src.length); r++) {
+    const cells = t.columns.map((c) => c.values[r]);
+    const texts = cells.filter((v) => typeof v === 'string' && v.trim() !== '' && v.trim().length <= 60 && kindOf(v) === 'text') as string[];
+    if (texts.length >= Math.max(2, t.columns.length * 0.6) && new Set(texts.map((s) => s.trim().toLowerCase())).size === texts.length) return r;
+  }
+  return null;
 }
 
 export function profileTable(t: Table): TableProfile {
@@ -147,5 +165,5 @@ export function profileTable(t: Table): TableProfile {
     if (seen.has(key)) dup++;
     else seen.add(key);
   }
-  return { rows: t.src.length, columns: t.columns.length, emptyRows, duplicateRows: dup };
+  return { rows: t.src.length, columns: t.columns.length, emptyRows, duplicateRows: dup, headerRow: findHeaderRow(t) };
 }

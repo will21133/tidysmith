@@ -35,6 +35,15 @@ export function ColumnPanel({ table, column, onAction, onCluster, onSelect }: { 
     return (
       <div className="inspector">
         <Section title={t('table')}>
+          {tprof!.headerRow !== null && (
+            <div className="issue">
+              <AlertTriangle size={13} />
+              <div>{t('headerSuggest', { n: tprof!.headerRow + 1 })}</div>
+              <button type="button" className="btn small" onClick={() => onAction('header_row', { row: tprof!.headerRow })}>
+                {t('apply')}
+              </button>
+            </div>
+          )}
           <div className="stats">
             <div>
               <span className="muted">{t('rows')}</span>

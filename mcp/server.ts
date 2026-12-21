@@ -248,8 +248,9 @@ export function createMcpServer(store: Store): McpServer {
       needData(p);
       const t = result(p).table;
       const idx = columns?.length ? columns.map((c) => findColumn(t, c)) : t.columns.map((_, i) => i);
+      const tp = profileTable(t);
       return {
-        table: profileTable(t),
+        table: { ...tp, ...(tp.headerRow !== null ? { note: `Row ${tp.headerRow} (0-based) looks like the real column names; the file starts with a title or notes.`, suggested_step: { op: 'header_row', row: tp.headerRow } } : {}) },
         columns: idx.map((i) => {
           const c = profileColumn(t, i, top ?? 5);
           return {
