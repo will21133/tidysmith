@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use Tidysmith in your work, please cite it as below."
+title: "Tidysmith: open-source data cleaning with recorded, reusable steps and an MCP server"
+type: software
+authors:
+  - alias: will21133
+repository-code: "https://github.com/will21133/tidysmith"
+url: "https://github.com/will21133/tidysmith"
+license: GPL-3.0-or-later
+version: 0.1.0
+date-released: 2026-12-21
+keywords:
+  - data cleaning
+  - data wrangling
+  - CSV
+  - Excel
+  - reproducibility
+  - OpenRefine alternative
+  - Model Context Protocol
