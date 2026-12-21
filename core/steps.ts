@@ -2,7 +2,7 @@
 // Steps refer to columns by name, so a saved recipe works on next month's file too.
 import { cellText, cleanHeaders, findColumn, isEmpty, MAX_COLS, UserError, type Cell, type Step, type StepOf, type Table } from './model.ts';
 import { fingerprint } from './cluster.ts';
-import { excelSerialToDate, guessDateOrder, guessDecimal, halfWidth, parseDate, parseNumber, sentenceCase, titleCase } from './parse.ts';
+import { numberTag, excelSerialToDate, guessDateOrder, guessDecimal, halfWidth, parseDate, parseNumber, sentenceCase, titleCase } from './parse.ts';
 
 export interface StepReport {
   /** Cells whose value changed */
@@ -137,6 +137,20 @@ const APPLY: { [K in Step['op']]: Apply<K> } = {
           : { en: `${bad} cell(s) are not numbers and were left as text, e.g. ${list}.`, zh: `${bad} 个单元格不是数字，保留为文字，例如 ${list}。` },
       );
     }
+    // Different currencies or units in one column are converted as plain numbers: say so
+    for (const i of idx) {
+      const tags = new Map<string, string>();
+      for (const v of t.columns[i].values) {
+        if (typeof v !== 'string') continue;
+        const tag = numberTag(v);
+        if (tag && !tags.has(tag)) tags.set(tag, v.trim());
+        if (tags.size > 4) break;
+      }
+      if (tags.size > 1) {
+        const list = [...tags.entries()].map(([k, ex]) => `${k} (“${ex}”)`).join(', ');
+        rep.warnings.push({ en: `“${t.columns[i].name}” mixes currencies or units: ${list}. They were not converted into each other.`, zh: `“${t.columns[i].name}”中混有不同的货币或单位：${list}。转换时没有换算。` });
+      }
+    }
     for (const [i, d] of decimals) if (s.decimal === 'auto' && d === ',') rep.warnings.push({ en: `“${t.columns[i].name}” uses a decimal comma (1.234,5).`, zh: `“${t.columns[i].name}”使用小数逗号（1.234,5）。` });
     return out;
   },
@@ -150,6 +164,8 @@ const APPLY: { [K in Step['op']]: Apply<K> } = {
       if (s.order === 'auto') {
         const g = guessDateOrder(t.columns[i].values);
         orders.set(i, g.order);
+        if (!g.ambiguous && t.columns[i].values.some((v) => typeof v === 'string' && /^\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}/.test(v.trim())))
+          rep.warnings.push({ en: `Dates like 03/04/2024 in “${t.columns[i].name}” were read as ${g.order === 'DMY' ? 'day/month/year' : 'month/day/year'} (decided from values where the day is over 12).`, zh: `“${t.columns[i].name}”中 03/04/2024 这类日期按${g.order === 'DMY' ? '“日/月/年”' : '“月/日/年”'}读取（根据日大于 12 的值判断）。` });
         if (g.ambiguous)
           rep.warnings.push({
             en: `Dates in “${t.columns[i].name}” such as 03/04/2024 could be day-first or month-first; read as day/month/year. Choose the order if that is wrong.`,
@@ -257,7 +273,12 @@ const APPLY: { [K in Step['op']]: Apply<K> } = {
       columns: t.columns.map((c, k) => {
         if (k !== i) return c;
         const values = c.values.slice();
-        const value: Cell = s.value === '' ? null : s.value;
+        let value: Cell = s.value === '' ? null : s.value;
+        // A number typed into a column of numbers is stored as a number
+        if (typeof value === 'string' && /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(value.trim())) {
+          const nums = c.values.filter((v) => typeof v === 'number').length;
+          if (nums > c.values.filter((v) => typeof v === 'string').length) value = Number(value.trim());
+        }
         if (values[r] !== value) {
           rep.changed = 1;
           rep.samples = [{ column: c.name, before: values[r], after: value }];
@@ -295,6 +316,8 @@ const APPLY: { [K in Step['op']]: Apply<K> } = {
     }
     const rows = [...keep].sort((a, b) => a - b);
     rep.removed = n - rows.length;
+    const shownCol = idx[0] ?? 0;
+    for (let r = 0; r < n && rep.samples.length < 8; r++) if (!keep.has(r)) rep.samples.push({ column: t.columns[shownCol]?.name ?? '', before: t.columns[shownCol]?.values[r] ?? null, after: null });
     return rep.removed ? pickRows(t, rows) : t;
   },
 
@@ -423,14 +446,35 @@ const APPLY: { [K in Step['op']]: Apply<K> } = {
 
   header_row: (t, s, rep) => {
     // Use a data row as the column names and drop it and everything above it
-    if (s.row >= t.src.length) throw new UserError(`There is no row ${s.row + 1}.`, `没有第 ${s.row + 1} 行。`);
-    const names = cleanHeaders(t.columns.map((c) => cellText(c.values[s.row])));
-    rep.removed = s.row + 1;
-    const keep = Array.from({ length: t.src.length - s.row - 1 }, (_, k) => k + s.row + 1);
+    let row = s.row;
+    if (s.names.length) {
+      // Reused on another file: look for the row with the expected names
+      const norm = (x: string) => x.replace(/\s+/g, ' ').trim().toLowerCase();
+      const want = s.names.map(norm).filter(Boolean);
+      const score = (cells: string[]) => want.filter((w) => cells.includes(w)).length / Math.max(1, want.length);
+      if (score(t.columns.map((c) => norm(c.name))) >= 0.8) {
+        rep.warnings.push({ en: 'The table already has these column names; nothing to do.', zh: '表格已经是这些列名，无需处理。' });
+        return t;
+      }
+      let found = -1;
+      for (let r = 0; r < Math.min(30, t.src.length) && found < 0; r++) if (score(t.columns.map((c) => norm(cellText(c.values[r])))) >= 0.8) found = r;
+      if (found >= 0) row = found;
+      else rep.warnings.push({ en: `No row with the expected column names was found; used row ${s.row + 1}.`, zh: `没有找到含预期列名的行，使用了第 ${s.row + 1} 行。` });
+    }
+    if (row >= t.src.length) throw new UserError(`There is no row ${row + 1}.`, `没有第 ${row + 1} 行。`);
+    const names = cleanHeaders(t.columns.map((c) => cellText(c.values[row])));
+    rep.removed = row + 1;
+    const keep = Array.from({ length: t.src.length - row - 1 }, (_, k) => k + row + 1);
     const rest = pickRows(t, keep);
     return { columns: rest.columns.map((c, k) => ({ name: names[k], values: c.values })), src: rest.src };
   },
 };
+
+/** Fill in what a step should remember about the table it was made on (the header names of header_row). */
+export function completeStep(t: Table, s: Step): Step {
+  if (s.op === 'header_row' && !s.names.length && s.row < t.src.length) return { ...s, names: t.columns.map((c) => cellText(c.values[s.row])).filter((x) => x.trim() !== '') };
+  return s;
+}
 
 export function applyStep(t: Table, s: Step): { table: Table; report: StepReport } {
   const rep = report();

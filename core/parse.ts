@@ -89,6 +89,26 @@ export function parseNumber(raw: Cell, o: NumberOptions): number | null {
   return scale === 1 ? out : Number(out.toPrecision(15));
 }
 
+const CURRENCY_GROUPS: [RegExp, string][] = [
+  [/^(US\$|USD|\$)$/i, 'USD'],
+  [/^(€|EUR)$/i, 'EUR'],
+  [/^(£|GBP)$/i, 'GBP'],
+  [/^(CNY|RMB|元)$/i, 'CNY'],
+  [/^(JPY|円)$/i, 'JPY'],
+  [/^(HK\$)$/i, 'HKD'],
+  [/^(A\$)$/i, 'AUD'],
+  [/^(C\$)$/i, 'CAD'],
+];
+
+/** The currency or unit written with a number ("$3" → USD, "87.50 EUR" → EUR, "3.5 kg" → kg), or null. */
+export function numberTag(raw: string): string | null {
+  const s = halfWidth(raw).trim();
+  const tok = s.match(/^(US\$|HK\$|A\$|C\$|[$€£¥₹₩₽])/)?.[1] ?? s.match(/([A-Za-zµμ°Ω/²³\u4e00-\u9fff$€£¥元円%‰]+)\.?$/)?.[1] ?? null;
+  if (!tok || /^[eE]$/.test(tok) || /^(k|K|万|亿|千|万亿)$/.test(tok)) return null;
+  for (const [re, name] of CURRENCY_GROUPS) if (re.test(tok)) return name;
+  return tok.toLowerCase();
+}
+
 export type DateOrder = 'YMD' | 'DMY' | 'MDY';
 
 const MONTHS: Record<string, number> = {

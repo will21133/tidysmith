@@ -1,7 +1,7 @@
 // A form for one kind of step, with a live preview of what it would change.
 import { useEffect, useMemo, useState } from 'react';
 import { FILTER_TESTS, makeStep, type Step, type StepOp, type Table } from '../../core/model.ts';
-import { applyStep, type StepReport } from '../../core/steps.ts';
+import { applyStep, completeStep, type StepReport } from '../../core/steps.ts';
 import { errText, loc, t, type Key } from './i18n.ts';
 import { Check, NumberInput, Row, Segmented, Select, TextInput } from './ui.tsx';
 
@@ -103,7 +103,7 @@ export function StepForm({
 
   const built = useMemo((): { step: Step | null; error: string | null; preview: Preview | null } => {
     try {
-      const step = makeStep({ op, ...d });
+      const step = completeStep(table, makeStep({ op, ...d }));
       const r = applyStep(table, step);
       return { step, error: null, preview: { table: r.table, report: r.report } };
     } catch (e) {

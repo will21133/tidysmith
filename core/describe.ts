@@ -66,7 +66,9 @@ export function stepTitle(s: Step, lang: Lang): string {
       const n = s.mapping.reduce((k, m) => k + m.from.length, 0);
       if (s.mapping.length === 1)
         return zh ? `把 ${q(s.column, lang)} 中的 ${s.mapping[0].from.slice(0, 3).map((x) => q(x, lang)).join('、')}${n > 3 ? ' 等' : ''} 统一为 ${q(s.mapping[0].to, lang)}` : `In ${q(s.column, lang)}, change ${s.mapping[0].from.slice(0, 3).map((x) => q(x, lang)).join(', ')}${n > 3 ? ' …' : ''} to ${q(s.mapping[0].to, lang)}`;
-      return zh ? `统一 ${q(s.column, lang)} 中的写法（${s.mapping.length} 组，${n} 个值）` : `Merge spellings in ${q(s.column, lang)} (${s.mapping.length} groups, ${n} values)`;
+      const shown = s.mapping.slice(0, 3).map((m) => `${m.from.slice(0, 2).map((x) => q(x, lang)).join(zh ? '、' : ', ')}${m.from.length > 2 ? '…' : ''} → ${q(m.to, lang)}`).join(zh ? '；' : '; ');
+      const more = s.mapping.length > 3 ? (zh ? `；等 ${s.mapping.length} 组` : `; ${s.mapping.length} groups in all`) : '';
+      return zh ? `统一 ${q(s.column, lang)} 中的写法：${shown}${more}` : `Merge spellings in ${q(s.column, lang)}: ${shown}${more}`;
     }
     case 'set_cell':
       return zh ? `将 ${q(s.column, lang)} 第 ${s.row + 1} 行改为 ${q(String(s.value ?? ''), lang)}` : `Set ${q(s.column, lang)} in row ${s.row + 1} to ${q(String(s.value ?? ''), lang)}`;

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Download, FileUp, Redo2, Sparkles, Undo2, MoreHorizontal, AlertTriangle, X, ScrollText, Database } from 'lucide-react';
 import { cellText, makeStep, sourceTable, type Cell, type Project, type Step, type StepOp, type Table } from '../../core/model.ts';
-import { applyStep, type StepReport } from '../../core/steps.ts';
+import { applyStep, completeStep, type StepReport } from '../../core/steps.ts';
 import { stepTitle } from '../../core/describe.ts';
 import { api, ApiError, fileBase64, type FileOpts } from './api.ts';
 import { errText, getLang, loc, setLang, t, useLang } from './i18n.ts';
@@ -205,13 +205,14 @@ export function Editor({ id, onBack }: { id: string; onBack: () => void }) {
   }, [gridTable, col]);
 
   const addStep = useCallback(
-    (s: Step) => {
+    (s0: Step) => {
+      const s = completeStep(base, s0);
       change((x) => ({ ...x, steps: [...x.steps.slice(0, insertAt), s, ...x.steps.slice(insertAt)] }));
       setForm(null);
       setPreview(null);
       setViewAt((v) => (v === null || insertAt >= snap.steps.length ? null : insertAt + 1));
     },
-    [change, insertAt, snap.steps.length],
+    [change, insertAt, snap.steps.length, base],
   );
 
   const action = (op: StepOp, quick?: Record<string, unknown>) => {

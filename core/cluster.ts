@@ -19,6 +19,7 @@ export function fingerprint(s: string): string {
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
+    .replace(/(\p{L})[.'’](?=\p{L})/gu, '$1')
     .replace(/[\p{P}\p{S}]+/gu, ' ')
     .trim();
   const words = [...new Set(t.split(/\s+/).filter(Boolean))].sort();
@@ -72,8 +73,9 @@ function toCluster(vals: [string, number][]): Cluster {
   const values = vals.map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
   // Prefer the most common spelling; on a tie, the one without stray spaces and with more capitals
   // Rank: no stray spaces, then mixed case ("Beijing") over all-lower or ALL-CAPS
-  const rank = (v: string) => (v !== v.trim() || /\s{2,}/.test(v) ? 4 : 0) + (/\p{Lu}/u.test(v) && /\p{Ll}/u.test(v) ? 0 : /\p{Ll}/u.test(v) ? 1 : 2);
-  const best = values.filter((v) => v.count === values[0].count).sort((a, b) => rank(a.value) - rank(b.value))[0];
+  // Short ALL-CAPS words are usually abbreviations written that way on purpose (USA, NASA)
+  const rank = (v: string) => (v !== v.trim() || /\s{2,}/.test(v) ? 4 : 0) + (/\p{Lu}/u.test(v) && /\p{Ll}/u.test(v) ? 0 : /^[\p{Lu}.]{2,5}$/u.test(v.trim()) ? 0 : /\p{Ll}/u.test(v) ? 1 : !/\p{L}/u.test(v) ? 0 : 2);
+  const best = values.slice().sort((a, b) => rank(a.value) - rank(b.value) || b.count - a.count)[0];
   return { values, suggestion: best.value.trim(), rows: values.reduce((s, v) => s + v.count, 0) };
 }
 

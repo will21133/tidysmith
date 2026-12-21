@@ -131,7 +131,13 @@ export const stepSchema = z.discriminatedUnion('op', [
   z.object({ ...base, op: z.literal('rename'), column: colName, to: colName }),
   z.object({ ...base, op: z.literal('delete_columns'), columns: z.array(colName).min(1).max(MAX_COLS) }),
   z.object({ ...base, op: z.literal('move_column'), column: colName, to: z.number().int().min(0).max(MAX_COLS) }),
-  z.object({ ...base, op: z.literal('header_row'), row: z.number().int().min(0).max(1000) }),
+  z.object({
+    ...base,
+    op: z.literal('header_row'),
+    row: z.number().int().min(0).max(1000),
+    /** The column names expected in that row: when the recipe is reused, the row with these names is used (or none, if the file already has them) */
+    names: z.array(z.string().max(1000)).max(MAX_COLS).default([]),
+  }),
 ]);
 
 export type Step = z.infer<typeof stepSchema>;

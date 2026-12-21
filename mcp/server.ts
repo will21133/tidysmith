@@ -8,7 +8,7 @@ import { readFileSync, statSync, writeFileSync, existsSync, mkdirSync } from 'no
 import { resolve, extname, basename, dirname, isAbsolute, join } from 'node:path';
 import { homedir } from 'node:os';
 import { APP_VERSION, FILTER_TESTS, STEP_OPS, UserError, cellText, emptyProject, findColumn, makeStep, sourceTable, type Cell, type Project, type Step, type Table } from '../core/model.ts';
-import { applyRecipe, applyStep } from '../core/steps.ts';
+import { applyRecipe, applyStep, completeStep } from '../core/steps.ts';
 import { stepTitle, recipeMarkdown } from '../core/describe.ts';
 import { profileColumn, profileTable } from '../core/profile.ts';
 import { findClusters } from '../core/cluster.ts';
@@ -42,7 +42,7 @@ export const STEP_HELP = `Steps (give "op" plus its fields; "columns": [] or omi
 - rename {column, to}
 - delete_columns {columns}
 - move_column {column, to (0-based position)}
-- header_row {row}: use a data row (0-based) as the column names and drop the rows above it
+- header_row {row}: use a data row (0-based, as in get_rows positions) as the column names and drop the rows above it; the names are remembered, so a reused recipe finds the right row (or does nothing if the file already has them)
 Every step may have a "note" (why it was done), shown in the methods write-up.`;
 
 export function createMcpServer(store: Store): McpServer {
@@ -120,7 +120,7 @@ export function createMcpServer(store: Store): McpServer {
       original: p.source ? { file: p.source.name, sheet: p.source.sheet || undefined, encoding: p.source.encoding, rows: p.source.rows.length, columns: p.source.columns.length } : null,
       current: shape(r.table),
       steps: stepsOutline(p),
-      ...(r.failed ? { error: `Step ${r.failed.index + 1} fails: ${r.failed.en}. Later steps are not applied; fix or remove it.` } : {}),
+      ...(r.failed ? { error: `Step ${r.failed.index + 1} fails: ${r.failed.en.replace(/\.$/, '')}. Later steps are not applied; fix or remove it.` } : {}),
     };
   };
 
@@ -272,7 +272,7 @@ export function createMcpServer(store: Store): McpServer {
     'get_rows',
     {
       title: 'Get rows',
-      description: 'Rows of the current table as tab-separated text. "row" is the row number in the original file (0-based), used by set_cell. Optionally only rows matching a condition, or the table as it was after an earlier step.',
+      description: 'Rows of the current table as tab-separated text. "row" is the row\'s number in the original data (0-based, counting the lines after the header line), used by set_cell; it does not change when rows above are removed or sorted. Optionally only rows matching a condition, or the table as it was after an earlier step.',
       inputSchema: {
         project_id: pid,
         offset: z.number().int().min(0).optional(),
@@ -315,7 +315,8 @@ export function createMcpServer(store: Store): McpServer {
     wrap(({ project_id, step }: { project_id: string; step: Record<string, unknown> }) => {
       const p = store.read(project_id);
       needData(p);
-      return preview(result(p).table, toStep(step));
+      const t = result(p).table;
+      return preview(t, completeStep(t, toStep(step)));
     }),
   );
 
@@ -329,10 +330,10 @@ export function createMcpServer(store: Store): McpServer {
     wrap(({ project_id, step, position }: { project_id: string; step: Record<string, unknown>; position?: number }) => {
       const p = store.read(project_id);
       needData(p);
-      const s = toStep(step);
       const at = position ? Math.min(position - 1, p.steps.length) : p.steps.length;
       const before = result(p, at);
-      if (before.failed) throw new UserError(`Step ${before.failed.index + 1} fails (${before.failed.en}); fix or remove it first.`);
+      if (before.failed) throw new UserError(`Step ${before.failed.index + 1} fails (${before.failed.en.replace(/\.$/, '')}); fix or remove it first.`);
+      const s = completeStep(before.table, toStep(step));
       const pre = preview(before.table, s);
       const steps = [...p.steps.slice(0, at), s, ...p.steps.slice(at)];
       const next = { ...p, steps };

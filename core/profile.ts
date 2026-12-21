@@ -41,6 +41,7 @@ export function profileColumn(t: Table, i: number, topN = 10): ColumnProfile {
   const missingEx = new Set<string>();
   const numericTextEx: string[] = [];
   const dateEx: string[] = [];
+  let writtenDates = 0;
   for (const v of c.values as Cell[]) {
     const k = kindOf(v);
     if (k === 'empty') {
@@ -57,7 +58,10 @@ export function profileColumn(t: Table, i: number, topN = 10): ColumnProfile {
       if (numericTextEx.length < 3) numericTextEx.push(text);
     } else if (k === 'date') {
       counts.date++;
-      if (dateEx.length < 3) dateEx.push(text);
+      if (!/^\d{4}-\d{2}-\d{2}( \d{2}:\d{2}(:\d{2})?)?$/.test(text.trim())) {
+        writtenDates++;
+        if (dateEx.length < 3) dateEx.push(text);
+      }
     } else counts.text++;
     if (typeof v === 'string') {
       if (v !== v.trim() || /\s{2,}/.test(v)) {
@@ -79,7 +83,7 @@ export function profileColumn(t: Table, i: number, topN = 10): ColumnProfile {
     ['text', counts.text - missingTok],
   ] as const;
   const best = [...ranked].sort((a, b) => b[1] - a[1])[0];
-  const type: ColumnProfile['type'] = !filled ? 'empty' : best[1] >= (filled - missingTok) * 0.9 ? best[0] : 'mixed';
+  const type: ColumnProfile['type'] = !filled || best[1] === 0 ? (filled ? 'text' : 'empty') : best[1] >= (filled - missingTok) * 0.9 ? best[0] : 'mixed';
   const issues: Issue[] = [];
   if (spaces)
     issues.push({ kind: 'spaces', count: spaces, en: `${spaces} value(s) have extra spaces`, zh: `${spaces} 个值有多余空格`, examples: spaceEx, fix: { op: 'trim' } });
@@ -87,8 +91,8 @@ export function profileColumn(t: Table, i: number, topN = 10): ColumnProfile {
     issues.push({ kind: 'missing_tokens', count: missingTok, en: `${missingTok} value(s) look like “missing” (${[...missingEx].slice(0, 4).join(', ')})`, zh: `${missingTok} 个值表示缺失（${[...missingEx].slice(0, 4).join('、')}）`, examples: [...missingEx].slice(0, 3), fix: { op: 'missing' } });
   if (counts.numericText && numberish >= (filled - missingTok) * 0.6)
     issues.push({ kind: 'numbers_as_text', count: counts.numericText, en: `${counts.numericText} number(s) stored as text`, zh: `${counts.numericText} 个数字以文字形式保存`, examples: numericTextEx, fix: { op: 'to_number' } });
-  if (counts.date && counts.date >= (filled - missingTok) * 0.6)
-    issues.push({ kind: 'dates_as_text', count: counts.date, en: `${counts.date} date(s) in written form; convert to YYYY-MM-DD`, zh: `${counts.date} 个日期是文字写法，可统一为 YYYY-MM-DD`, examples: dateEx, fix: { op: 'to_date' } });
+  if (writtenDates && counts.date >= (filled - missingTok) * 0.6)
+    issues.push({ kind: 'dates_as_text', count: writtenDates, en: `${writtenDates} date(s) not in YYYY-MM-DD form`, zh: `${writtenDates} 个日期不是 YYYY-MM-DD 格式`, examples: dateEx, fix: { op: 'to_date' } });
   // Same text apart from case and spacing: "Beijing", "beijing ", "BEIJING"
   const variants = new Map<string, Set<string>>();
   for (const k of freq.keys()) {
