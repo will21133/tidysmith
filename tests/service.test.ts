@@ -138,3 +138,9 @@ test('HTTP security: host, origin and content type checks', async () => {
   r = await json('POST', '/api/selftest', { step: 'x' });
   assert.equal(r.status, 400);
 });
+
+test('every change request from the interface sends JSON (the service refuses anything else)', () => {
+  const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'web', 'src', 'api.ts'), 'utf8');
+  const calls = [...src.matchAll(/req<[^>]*>\('(POST|PUT|PATCH|DELETE)',\s*(`[^`]*`|'[^']*')\s*\)/g)];
+  assert.deepEqual(calls.map((m) => `${m[1]} ${m[2]}`), [], 'requests without a body');
+});

@@ -3,7 +3,7 @@
 // steps, so every change is visible, can be undone, and can be reused on new files.
 import { z } from 'zod';
 
-export const APP_VERSION = '0.1.0';
+export const APP_VERSION = '0.1.1';
 export const FILE_EXT = '.tidysmith';
 export const MAX_ROWS = 500_000;
 export const MAX_COLS = 500;
