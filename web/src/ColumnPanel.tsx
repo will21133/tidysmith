@@ -23,7 +23,13 @@ function Action({ icon, label, onClick }: { icon: React.ReactNode; label: string
 export function ColumnPanel({ table, column, onAction, onCluster, onSelect }: { table: Table; column: number | null; onAction: (op: StepOp, quick?: Record<string, unknown>) => void; onCluster: () => void; onSelect: (c: number) => void }) {
   const prof = useMemo(() => (column !== null && table.columns[column] ? profileColumn(table, column, 8) : null), [table, column]);
   const tprof = useMemo(() => (column === null ? profileTable(table) : null), [table, column]);
-  const allIssues = useMemo(() => (column === null ? table.columns.map((_, i) => profileColumn(table, i, 1).issues.length) : []), [table, column]);
+  // Issue counts for the column list come from a sample, so large tables stay responsive
+  const allIssues = useMemo(() => {
+    if (column !== null) return [];
+    const n = Math.min(table.src.length, 20000);
+    const sample: Table = n === table.src.length ? table : { columns: table.columns.map((c) => ({ name: c.name, values: c.values.slice(0, n) })), src: table.src.slice(0, n) };
+    return sample.columns.map((_, i) => profileColumn(sample, i, 1).issues.length);
+  }, [table, column]);
 
   const fixIssue = (x: Issue) => {
     if (!x.fix) return;

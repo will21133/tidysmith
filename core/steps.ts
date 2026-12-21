@@ -64,16 +64,8 @@ function compile(pattern: string, flags: string): RegExp {
   }
 }
 
-/** Compare two cells for sorting: numbers before text, empty last. */
-function compareCells(a: Cell, b: Cell): number {
-  const ea = isEmpty(a);
-  const eb = isEmpty(b);
-  if (ea || eb) return ea === eb ? 0 : ea ? 1 : -1;
-  if (typeof a === 'number' && typeof b === 'number') return a - b;
-  if (typeof a === 'number') return -1;
-  if (typeof b === 'number') return 1;
-  return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
-}
+/** One collator for all text comparisons (creating one per comparison is very slow). */
+const COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 function asNumber(v: Cell): number | null {
   if (typeof v === 'number') return v;
@@ -345,12 +337,19 @@ const APPLY: { [K in Step['op']]: Apply<K> } = {
   sort: (t, s) => {
     const i = findColumn(t, s.column);
     const vals = t.columns[i].values;
-    const order = Array.from({ length: vals.length }, (_, r) => r).sort((a, b) => {
-      const ea = isEmpty(vals[a]);
-      const eb = isEmpty(vals[b]);
-      if (ea || eb) return ea === eb ? a - b : ea ? 1 : -1; // empty cells last either way
-      const c = compareCells(vals[a], vals[b]);
-      return (s.descending ? -c : c) || a - b;
+    // Keys computed once: numbers first, then text (natural order), empty cells last either way
+    const n = vals.length;
+    const rank = new Uint8Array(n);
+    for (let r = 0; r < n; r++) rank[r] = isEmpty(vals[r]) ? 2 : typeof vals[r] === 'number' ? 0 : 1;
+    const dir = s.descending ? -1 : 1;
+    const order = Array.from({ length: n }, (_, r) => r).sort((a, b) => {
+      if (rank[a] !== rank[b]) {
+        if (rank[a] === 2 || rank[b] === 2) return rank[a] - rank[b];
+        return dir * (rank[a] - rank[b]);
+      }
+      if (rank[a] === 2) return a - b;
+      const c = rank[a] === 0 ? (vals[a] as number) - (vals[b] as number) : COLLATOR.compare(vals[a] as string, vals[b] as string);
+      return dir * c || a - b;
     });
     return pickRows(t, order);
   },
