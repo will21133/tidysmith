@@ -103,9 +103,9 @@ npm test
 npm run app       # 在浏览器中打开 http://127.0.0.1:5388
 ```
 
-## 相关项目
+## 相关工具
 
-同一作者的 [Plotsmith](https://github.com/will21133/plotsmith) 可以用清洗好的数据画出可投稿的图并做曲线拟合；[Tracesmith](https://github.com/will21133/tracesmith) 可以从论文图片中提取数据。
+同一作者的其他免费开源软件（[网站](https://will21133.github.io/zh/)）：[Plotsmith](https://github.com/will21133/plotsmith)（科研绘图与曲线拟合）、[Semsmith](https://github.com/will21133/semsmith)（结构方程模型）、[Qualsmith](https://github.com/will21133/qualsmith)（访谈与质性编码）、[Powersmith](https://github.com/will21133/powersmith)（样本量与功效）、[DOEsmith](https://github.com/will21133/doesmith)（试验设计与响应面）、[Effismith](https://github.com/will21133/effismith)（效率分析 DEA）、[Tracesmith](https://github.com/will21133/tracesmith)（从图表图片取数）、[Phylo Studio](https://github.com/will21133/phylo-studio)（系统发育树）。
 
 ## 许可证
 
