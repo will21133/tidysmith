@@ -321,11 +321,47 @@ a {
   margin-bottom: 18px;
 }
 .home-empty {
-  border: 1px dashed var(--border-strong);
-  border-radius: 8px;
-  padding: 48px;
-  text-align: center;
+  display: grid;
+  grid-template-columns: minmax(200px, 250px) minmax(0, 1fr);
+  gap: 40px;
+  margin-top: 34px;
+}
+.home-empty p {
+  line-height: 1.7;
+}
+.home-example {
+  margin: 0;
+}
+.home-example button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.home-example img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--border-strong);
+  background: #fff;
+}
+.home-example span {
+  display: block;
+  margin-top: 8px;
+}
+.home-example button:hover span {
+  color: var(--text);
+  text-decoration: underline;
+}
+@media (max-width: 760px) {
+  .home-empty {
+    grid-template-columns: 1fr;
+  }
 }
 .projects {
   width: 100%;

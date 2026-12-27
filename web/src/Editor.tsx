@@ -1,6 +1,6 @@
 // Project editor: the step list on the left, the table in the middle, the column panel on the right.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Download, FileUp, Redo2, Sparkles, Undo2, MoreHorizontal, AlertTriangle, X, ScrollText, Database } from 'lucide-react';
+import { ArrowLeft, Download, FileUp, Redo2, Undo2, MoreHorizontal, AlertTriangle, X, ScrollText, Database, Plug } from 'lucide-react';
 import { cellText, makeStep, sourceTable, type Cell, type Project, type Step, type StepOp, type Table } from '../../core/model.ts';
 import { applyStep, completeStep, type StepReport } from '../../core/steps.ts';
 import { stepTitle } from '../../core/describe.ts';
@@ -364,7 +364,7 @@ export function Editor({ id, onBack }: { id: string; onBack: () => void }) {
         <span className="spacer" />
         <span className={`save-status ${status}`}>{status === 'saving' ? t('saving') : status === 'error' ? t('saveFailed') : t('saved')}</span>
         <button type="button" className="tb-btn" onClick={() => setDialog('ai')}>
-          <Sparkles size={15} />
+          <Plug size={15} />
           {t('connectAI')}
         </button>
         <button type="button" className="tb-btn lang" onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')}>
