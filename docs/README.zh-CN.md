@@ -1,4 +1,4 @@
-# Tidysmith
+# Tidysmith：CSV 和 Excel 数据清洗
 
 同一列里既有“北京”又有“北京市”，日期五花八门，数字里夹着“万”，就该用它了。Tidysmith 找出这些问题，先让你看修了会变成什么样，再把每一步都记下来。免费，Mac 和 Windows 都能用。
 

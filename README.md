@@ -1,4 +1,4 @@
-# Tidysmith
+# Tidysmith: clean messy CSV and Excel tables
 
 For the spreadsheet with “New York”, “new york” and “New-York” in one column. Tidysmith finds such things, shows what a repair would change, and writes down every step. Free, for Mac and Windows.
 
