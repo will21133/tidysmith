@@ -173,7 +173,7 @@ test('an assistant looks up a second file and adds a third underneath', async ()
   writeFileSync(b, 'student,mark\n3,90\n1,80\n1,85\n');
   writeFileSync(c, 'name,no\nKai,4\n');
   const p = await call('create_project', { path: a });
-  const id = p.data?.id ?? p.id;
+  const id = p.data.id;
   const j = await call('add_step', { project_id: id, step: { op: 'join', path: b } });
   const text = JSON.stringify(j);
   assert.match(text, /“No” = “student”/);
