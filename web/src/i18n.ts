@@ -167,7 +167,7 @@ const en = {
   joinFirst: 'Use the first one',
   joinEach: 'One row for each',
   joinTake: 'Columns to bring in',
-  joinLoose: 'Ignore upper and lower case, extra spaces, and 7 or 7.0',
+  joinLoose: 'Ignore upper and lower case, and extra spaces; 7 and 7.0 are the same',
   appendHint: 'Columns are put together by their names.',
   appendNew: 'Also add columns that only the other table has',
   appendSource: 'Add a column that says which file a row comes from',
