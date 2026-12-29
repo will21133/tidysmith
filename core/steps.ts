@@ -2,6 +2,7 @@
 // Steps refer to columns by name, so a saved recipe works on next month's file too.
 import { cellText, cleanHeaders, findColumn, isEmpty, MAX_COLS, UserError, type Cell, type Step, type StepOf, type Table } from './model.ts';
 import { fingerprint } from './cluster.ts';
+import { append, join } from './join.ts';
 import { numberTag, excelSerialToDate, guessDateOrder, guessDecimal, halfWidth, parseDate, parseNumber, sentenceCase, titleCase } from './parse.ts';
 
 export interface StepReport {
@@ -9,6 +10,8 @@ export interface StepReport {
   changed: number;
   /** Rows removed */
   removed: number;
+  /** Rows added */
+  added: number;
   /** Columns added (+) or removed (−) */
   columnsDelta: number;
   /** Up to 8 examples of changed values */
@@ -19,7 +22,7 @@ export interface StepReport {
 const MAX_SAMPLES = 8;
 
 function report(): StepReport {
-  return { changed: 0, removed: 0, columnsDelta: 0, samples: [], warnings: [] };
+  return { changed: 0, removed: 0, added: 0, columnsDelta: 0, samples: [], warnings: [] };
 }
 
 /** Indices of the columns a step works on (all when the list is empty). */
@@ -424,6 +427,10 @@ const APPLY: { [K in Step['op']]: Apply<K> } = {
     for (let r = 0; r < values.length && rep.samples.length < 4; r++) if (values[r] !== null) rep.samples.push({ column: name, before: idx.map((i) => cellText(t.columns[i].values[r])).join(' | '), after: values[r] });
     return { columns, src: t.src };
   },
+
+  join: (t, s, rep) => join(t, s, rep),
+
+  append: (t, s, rep) => append(t, s, rep),
 
   rename: (t, s, rep) => {
     const i = findColumn(t, s.column);

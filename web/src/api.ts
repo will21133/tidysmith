@@ -1,5 +1,5 @@
 // Calls to the local service.
-import type { Cell, Project, Step } from '../../core/model.ts';
+import type { Cell, Project, Step, OtherTable } from '../../core/model.ts';
 
 export class ApiError extends Error {
   zh?: string;
@@ -77,6 +77,7 @@ export const api = {
   remove: (id: string) => req<{ ok: boolean }>('DELETE', `/api/projects/${id}`, {}),
   duplicate: (id: string, lang: string) => req<{ id: string }>('POST', `/api/projects/${id}/duplicate`, { lang }),
   inspect: (b: FileOpts) => req<Inspected>('POST', '/api/inspect-file', b),
+  readTable: (b: FileOpts) => req<OtherTable>('POST', '/api/read-table', b),
   setSource: (id: string, b: FileOpts & { keepSteps: boolean }) => req<{ rev: number }>('POST', `/api/projects/${id}/source`, b),
   recipe: (id: string, text: string, mode: 'replace' | 'append') => req<{ rev: number; steps: number }>('POST', `/api/projects/${id}/recipe`, { text, mode }),
   export: (id: string, b: { format: string; fileName?: string; lang: string; upTo?: number }) => req<Saved>('POST', `/api/projects/${id}/export`, b),

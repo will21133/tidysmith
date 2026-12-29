@@ -1,6 +1,7 @@
 // A form for one kind of step, with a live preview of what it would change.
-import { useEffect, useMemo, useState } from 'react';
-import { FILTER_TESTS, makeStep, type Step, type StepOp, type Table } from '../../core/model.ts';
+import { Fragment, useEffect, useMemo, useState } from 'react';
+import { FILTER_TESTS, makeStep, type Step, type OtherTable, type StepOp, type Table } from '../../core/model.ts';
+import { guessKey } from '../../core/join.ts';
 import { applyStep, completeStep, type StepReport } from '../../core/steps.ts';
 import { errText, loc, t, type Key } from './i18n.ts';
 import { Check, NumberInput, Row, Segmented, Select, TextInput } from './ui.tsx';
@@ -25,13 +26,15 @@ export const OP_LABEL: Record<StepOp, Key> = {
   sort: 'opSort',
   split: 'opSplit',
   merge: 'opMerge',
+  join: 'opJoin',
+  append: 'opAppend',
   rename: 'opRename',
   delete_columns: 'opDeleteCols',
   move_column: 'opMove',
   header_row: 'opHeader',
 };
 
-function defaults(op: StepOp, t0: Table, col: number | null): Record<string, unknown> {
+function defaults(op: StepOp, t0: Table, col: number | null, other?: OtherTable, hereName = ''): Record<string, unknown> {
   const name = col !== null ? t0.columns[col]?.name : undefined;
   const one = name ? [name] : [];
   switch (op) {
@@ -62,6 +65,10 @@ function defaults(op: StepOp, t0: Table, col: number | null): Record<string, unk
       const two = t0.columns.slice(i, i + 2).map((c) => c.name);
       return { columns: two, separator: ' ', name: two.join(' '), keepOriginal: false, skipEmpty: true };
     }
+    case 'join':
+      return { other, on: [(other && guessKey(t0, other)) ?? { here: name ?? t0.columns[0]?.name, there: other?.columns[0] }], kind: 'left', match: 'loose', many: 'first', take: [] };
+    case 'append':
+      return { other, newColumns: true, sourceColumn: '', hereName };
     case 'rename':
       return { column: name ?? t0.columns[0]?.name, to: name ?? '' };
     case 'delete_columns':
@@ -84,6 +91,8 @@ export interface Preview {
 
 export function StepForm({
   op,
+  other,
+  hereName,
   table,
   column,
   onPreview,
@@ -91,13 +100,15 @@ export function StepForm({
   onCancel,
 }: {
   op: StepOp;
+  other?: OtherTable;
+  hereName?: string;
   table: Table;
   column: number | null;
   onPreview: (p: Preview | null) => void;
   onApply: (s: Step) => void;
   onCancel: () => void;
 }) {
-  const [d, setD] = useState<Record<string, any>>(() => defaults(op, table, column));
+  const [d, setD] = useState<Record<string, any>>(() => defaults(op, table, column, other, hereName));
   // Messages about missing input wait until the user has started filling the form
   const [touched, setTouched] = useState(false);
   const set = (k: string, v: unknown) => {
@@ -105,7 +116,7 @@ export function StepForm({
     setD((x) => ({ ...x, [k]: v }));
   };
   useEffect(() => {
-    setD(defaults(op, table, column));
+    setD(defaults(op, table, column, other, hereName));
     setTouched(false);
   }, [op, column]);
 
@@ -389,6 +400,76 @@ export function StepForm({
         </>
       );
       break;
+    case 'join': {
+      const on = d.on as { here: string; there: string }[];
+      const o = d.other as OtherTable;
+      const setOn = (i: number, k: 'here' | 'there', v: string) => set('on', on.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+      const rest = o.columns.filter((c) => !on.some((k) => k.there === c));
+      const picked = (d.take as string[]).length ? (d.take as string[]) : rest;
+      body = (
+        <>
+          <p className="muted small">{t('joinWith', { name: o.name, rows: o.rows.length.toLocaleString() })}</p>
+          <div className="join-keys">
+            <span className="muted small">{t('joinHere')}</span>
+            <span className="muted small">{t('joinThere')}</span>
+            {on.map((k, i) => (
+              <Fragment key={i}>
+                <Select value={k.here} options={table.columns.map((c) => ({ value: c.name, label: c.name }))} onChange={(v) => setOn(i, 'here', v)} />
+                <Select value={k.there} options={o.columns.map((c) => ({ value: c, label: c }))} onChange={(v) => setOn(i, 'there', v)} />
+              </Fragment>
+            ))}
+          </div>
+          <div className="join-more">
+            {on.length < Math.min(8, table.columns.length, o.columns.length) && (
+              <button type="button" className="btn small" onClick={() => set('on', [...on, { here: table.columns.find((c) => !on.some((k) => k.here === c.name))!.name, there: rest[0] }])}>
+                {t('joinAddKey')}
+              </button>
+            )}
+            {on.length > 1 && (
+              <button type="button" className="btn small" onClick={() => set('on', on.slice(0, -1))}>
+                {t('joinDropKey')}
+              </button>
+            )}
+          </div>
+          <Row label={t('joinRows')}>
+            <Select value={d.kind} options={[{ value: 'left', label: t('joinLeft') }, { value: 'both', label: t('joinBoth') }, { value: 'all', label: t('joinAll') }]} onChange={(v) => set('kind', v)} />
+          </Row>
+          <Row label={t('joinMany')}>
+            <Select value={d.many} options={[{ value: 'first', label: t('joinFirst') }, { value: 'all', label: t('joinEach') }]} onChange={(v) => set('many', v)} />
+          </Row>
+          <span className="muted small">{t('joinTake')}</span>
+          <div className="col-picks">
+            {rest.map((c) => (
+              <Check
+                key={c}
+                label={c}
+                checked={picked.includes(c)}
+                onChange={(v) => {
+                  const next = rest.filter((x) => (x === c ? v : picked.includes(x)));
+                  if (next.length) set('take', next.length === rest.length ? [] : next);
+                }}
+              />
+            ))}
+          </div>
+          <Check label={t('joinLoose')} checked={d.match === 'loose'} onChange={(v) => set('match', v ? 'loose' : 'exact')} />
+        </>
+      );
+      break;
+    }
+    case 'append': {
+      const o = d.other as OtherTable;
+      body = (
+        <>
+          <p className="muted small">{t('joinWith', { name: o.name, rows: o.rows.length.toLocaleString() })}</p>
+          <p className="muted small">{t('appendHint')}</p>
+          <div className="checks col">
+            <Check label={t('appendNew')} checked={d.newColumns} onChange={(v) => set('newColumns', v)} />
+            <Check label={t('appendSource')} checked={!!d.sourceColumn} onChange={(v) => set('sourceColumn', v ? t('appendSourceName') : '')} />
+          </div>
+        </>
+      );
+      break;
+    }
     case 'merge':
       body = (
         <>
@@ -475,9 +556,9 @@ export function StepForm({
         ) : rep ? (
           <>
             <strong>
-              {rep.removed ? t('previewRemoved', { n: rep.removed }) : rep.changed ? t('previewChanges', { n: rep.changed }) : rep.columnsDelta ? t('previewCols', { n: built.preview!.table.columns.length }) : t('previewNone')}
+              {rep.added ? t('previewAdded', { n: rep.added }) : op === 'join' && rep.changed ? t('previewMatched', { n: rep.changed, all: table.src.length }) : rep.removed ? t('previewRemoved', { n: rep.removed }) : rep.changed ? t('previewChanges', { n: rep.changed }) : rep.columnsDelta ? t('previewCols', { n: built.preview!.table.columns.length }) : t('previewNone')}
             </strong>
-            {rep.samples.slice(0, 4).map((s, i) => (
+            {(op === 'join' ? [] : rep.samples).slice(0, 4).map((s, i) => (
               <div key={i} className="sample">
                 <span className="before">{s.before === null ? '∅' : JSON.stringify(s.before)}</span>
                 <span className="arrow">→</span>

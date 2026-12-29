@@ -14,7 +14,7 @@ export function savedToast(s: Saved) {
 const DELIMS = [',', '\t', ';', '|'] as const;
 
 /** Choose a data file, look at its first rows and how it is read, then import. */
-export function ImportDialog({ initial, replacing, onImport, onClose }: { initial?: File; replacing?: boolean; onImport: (f: FileOpts, keepSteps: boolean) => Promise<void>; onClose: () => void }) {
+export function ImportDialog({ title, initial, replacing, onImport, onClose }: { title?: string; initial?: File; replacing?: boolean; onImport: (f: FileOpts, keepSteps: boolean) => Promise<void>; onClose: () => void }) {
   const [file, setFile] = useState<{ name: string; data: string } | null>(null);
   const [info, setInfo] = useState<Inspected | null>(null);
   const [sheet, setSheet] = useState('');
@@ -74,7 +74,7 @@ export function ImportDialog({ initial, replacing, onImport, onClose }: { initia
   const width = info ? Math.max(0, ...info.preview.map((r) => r.length)) : 0;
   return (
     <Modal
-      title={t('importTitle')}
+      title={title ?? t('importTitle')}
       onClose={onClose}
       width={720}
       footer={
@@ -83,7 +83,7 @@ export function ImportDialog({ initial, replacing, onImport, onClose }: { initia
             {t('cancel')}
           </button>
           <button type="button" className="btn primary" disabled={!info || busy} onClick={run}>
-            {t('import')}
+            {title ? t('next') : t('import')}
           </button>
         </>
       }

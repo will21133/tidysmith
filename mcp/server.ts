@@ -9,12 +9,13 @@ import { resolve, extname, basename, dirname, isAbsolute, join } from 'node:path
 import { homedir } from 'node:os';
 import { APP_VERSION, FILTER_TESTS, STEP_OPS, UserError, cellText, emptyProject, findColumn, makeStep, sourceTable, type Cell, type Project, type Step, type Table } from '../core/model.ts';
 import { applyRecipe, applyStep, completeStep } from '../core/steps.ts';
+import { guessKey } from '../core/join.ts';
 import { stepTitle, recipeMarkdown } from '../core/describe.ts';
 import { profileColumn, profileTable } from '../core/profile.ts';
 import { findClusters } from '../core/cluster.ts';
 import { toDelimited } from '../core/csv.ts';
 import { Store } from '../app/store.ts';
-import { DATA_EXT, readSource, sourceFromColumns } from '../app/importer.ts';
+import { DATA_EXT, readOther, readSource, sourceFromColumns } from '../app/importer.ts';
 import { readXlsx, writeXlsx, xlsxSheetNames } from '../app/xlsx.ts';
 import { exampleProject } from '../app/example.ts';
 import { parseRecipe } from '../app/server.ts';
@@ -39,6 +40,8 @@ export const STEP_HELP = `Steps (give "op" plus its fields; "columns": [] or omi
 - sort {column, descending=false}
 - split {column, separator, regex=false, maxParts=10, names=[], keepOriginal=false}
 - merge {columns (2+), separator=" ", name, keepOriginal=false, skipEmpty=true}
+- join {path, sheet?, on: [{here, there}], kind: left|both|all (default left), take: [columns; omitted = all], many: first|all, match: loose|exact}: look up columns in a second file by one or more key columns ("here" in this table, "there" in the file; omit "on" to use the best guess). left keeps every row; both keeps rows found in both; all also adds rows found only there. Read the warnings: rows without a match and keys that occur twice
+- append {path, sheet?, newColumns=true, sourceColumn=""}: add the rows of a second file underneath, columns matched by name; sourceColumn names a new column with the file each row comes from
 - rename {column, to}
 - delete_columns {columns}
 - move_column {column, to (0-based position)}
@@ -105,7 +108,7 @@ export function createMcpServer(store: Store): McpServer {
         index: i + 1,
         id: s.id,
         step: stepTitle(s, 'en'),
-        ...(rep ? { changed: rep.changed, rows_removed: rep.removed || undefined, warnings: rep.warnings.length ? rep.warnings.map((w) => w.en) : undefined } : {}),
+        ...(rep ? { changed: rep.changed, rows_removed: rep.removed || undefined, rows_added: rep.added || undefined, warnings: rep.warnings.length ? rep.warnings.map((w) => w.en) : undefined } : {}),
         ...(r.failed?.index === i ? { error: r.failed.en } : {}),
         ...(r.failed && i > r.failed.index ? { skipped: true } : {}),
       };
@@ -128,7 +131,7 @@ export function createMcpServer(store: Store): McpServer {
   const stepInput = z.record(z.string(), z.any()).describe('A step: {"op": …, …fields}. See add_step for the list.');
 
   // Turn loose input into a checked step, with friendly errors for common slips
-  const toStep = (raw: Record<string, unknown>): Step => {
+  const toStep = (raw: Record<string, unknown>, p?: Project, t?: Table): Step => {
     const op = String(raw.op ?? '');
     if (!(STEP_OPS as readonly string[]).includes(op)) throw new UserError(`Unknown step "${op}". Steps: ${STEP_OPS.join(', ')}.`);
     const { id: _id, ...rest } = raw;
@@ -136,6 +139,19 @@ export function createMcpServer(store: Store): McpServer {
     if (typeof rest.column === 'string' && rest.columns === undefined && ['trim', 'case', 'replace', 'missing', 'to_number', 'to_date', 'to_text', 'fill', 'dedupe', 'delete_columns'].includes(op)) {
       rest.columns = [rest.column];
       delete rest.column;
+    }
+    if ((op === 'join' || op === 'append') && rest.other === undefined) {
+      if (typeof rest.path !== 'string') throw new UserError(`"${op}" needs "path": the absolute path of the second file (.csv, .tsv, .txt or .xlsx).`);
+      const { file, buf } = readFile(rest.path);
+      const other = readOther(basename(file), buf, { sheet: typeof rest.sheet === 'string' ? rest.sheet : undefined, delimiter: typeof rest.delimiter === 'string' ? rest.delimiter : undefined, header: rest.header !== false });
+      rest.other = other;
+      for (const k of ['path', 'sheet', 'delimiter', 'header']) delete rest[k];
+      if (op === 'append' && !rest.hereName) rest.hereName = p?.source?.name ?? '';
+      if (op === 'join' && rest.on === undefined && t) {
+        const g = guessKey(t, other);
+        if (!g) throw new UserError(`No column of this table matches one in "${other.name}". Give "on". Its columns: ${other.columns.join(', ')}.`);
+        rest.on = [g];
+      }
     }
     return makeStep(rest);
   };
@@ -155,6 +171,7 @@ export function createMcpServer(store: Store): McpServer {
       step: stepTitle(s, 'en'),
       cells_changed: r.report.changed,
       rows_removed: r.report.removed,
+      rows_added: r.report.added || undefined,
       columns_added: r.report.columnsDelta > 0 ? r.report.columnsDelta : undefined,
       columns_removed: r.report.columnsDelta < 0 ? -r.report.columnsDelta : undefined,
       examples: r.report.samples.map((x) => `${x.column}: ${JSON.stringify(x.before)} → ${JSON.stringify(x.after)}`),
@@ -316,7 +333,7 @@ export function createMcpServer(store: Store): McpServer {
       const p = store.read(project_id);
       needData(p);
       const t = result(p).table;
-      return preview(t, completeStep(t, toStep(step)));
+      return preview(t, completeStep(t, toStep(step, p, t)));
     }),
   );
 
@@ -333,7 +350,7 @@ export function createMcpServer(store: Store): McpServer {
       const at = position ? Math.min(position - 1, p.steps.length) : p.steps.length;
       const before = result(p, at);
       if (before.failed) throw new UserError(`Step ${before.failed.index + 1} fails (${before.failed.en.replace(/\.$/, '')}); fix or remove it first.`);
-      const s = completeStep(before.table, toStep(step));
+      const s = completeStep(before.table, toStep(step, p, before.table));
       const pre = preview(before.table, s);
       const steps = [...p.steps.slice(0, at), s, ...p.steps.slice(at)];
       const next = { ...p, steps };

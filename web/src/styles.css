@@ -1942,3 +1942,19 @@ table.preview tr.head td {
   padding: 16px 24px 20px;
   text-align: center;
 }
+
+/* ---------- A second table ---------- */
+.join-keys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 8px;
+}
+.join-keys select {
+  width: 100%;
+  min-width: 0;
+}
+.join-more {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0;
+}

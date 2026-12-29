@@ -166,3 +166,22 @@ test('example project and Excel sheets through MCP', async () => {
   const x = await call('create_project', { path: join(ROOT, 'tests', 'fixtures', 'survey.xlsx'), sheet: 'Survey 2024' });
   assert.equal(x.data.original.rows, 3);
 });
+
+test('an assistant looks up a second file and adds a third underneath', async () => {
+  const [a, b, c] = ['people.csv', 'marks.csv', 'more.csv'].map((n) => join(dir, n));
+  writeFileSync(a, 'No,Name\n1,Ana\n2,Leo\n3,Mia\n');
+  writeFileSync(b, 'student,mark\n3,90\n1,80\n1,85\n');
+  writeFileSync(c, 'name,no\nKai,4\n');
+  const p = await call('create_project', { path: a });
+  const id = p.data?.id ?? p.id;
+  const j = await call('add_step', { project_id: id, step: { op: 'join', path: b } });
+  const text = JSON.stringify(j);
+  assert.match(text, /“No” = “student”/);
+  assert.match(text, /1 of 3 rows have no match/);
+  assert.match(text, /occur more than once/);
+  const k = JSON.stringify(await call('add_step', { project_id: id, step: { op: 'append', path: c, sourceColumn: 'file' } }));
+  assert.match(k, /rows_added/);
+  const rows = JSON.stringify(await call('get_rows', { project_id: id }));
+  assert.match(rows, /4\\+tKai\\+t\\+tmore\.csv/);
+  assert.match(JSON.stringify(await call('preview_step', { project_id: id, step: { op: 'join' } })), /needs/);
+});

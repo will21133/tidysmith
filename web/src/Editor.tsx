@@ -1,7 +1,7 @@
 // Project editor: the step list on the left, the table in the middle, the column panel on the right.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Download, FileUp, Redo2, Undo2, MoreHorizontal, AlertTriangle, X, ScrollText, Database, Plug } from 'lucide-react';
-import { cellText, makeStep, sourceTable, type Cell, type Project, type Step, type StepOp, type Table } from '../../core/model.ts';
+import { cellText, makeStep, sourceTable, type Cell, type Project, type Step, type OtherTable, type StepOp, type Table } from '../../core/model.ts';
 import { applyStep, completeStep, type StepReport } from '../../core/steps.ts';
 import { stepTitle } from '../../core/describe.ts';
 import { api, ApiError, fileBase64, type FileOpts } from './api.ts';
@@ -68,9 +68,9 @@ export function Editor({ id, onBack }: { id: string; onBack: () => void }) {
   const [status, setStatus] = useState<'saved' | 'saving' | 'error'>('saved');
   const [col, setCol] = useState<number | null>(null);
   const [viewAt, setViewAt] = useState<number | null>(null);
-  const [form, setForm] = useState<{ op: StepOp } | null>(null);
+  const [form, setForm] = useState<{ op: StepOp; other?: OtherTable } | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
-  const [dialog, setDialog] = useState<null | 'ai' | 'import' | 'cluster' | { confirm: string; body?: string; run: () => void }>(null);
+  const [dialog, setDialog] = useState<null | 'ai' | 'import' | 'cluster' | 'join' | 'append' | { confirm: string; body?: string; run: () => void }>(null);
   const recipeInput = useRef<HTMLInputElement>(null);
   const ref = useRef({ rev: 0, dirty: false, saving: null as Promise<void> | null, past: [] as Snapshot[], future: [] as Snapshot[], snap: { name: '', steps: [] } as Snapshot });
 
@@ -224,6 +224,7 @@ export function Editor({ id, onBack }: { id: string; onBack: () => void }) {
       }
       return;
     }
+    if (op === 'join' || op === 'append') return setDialog(op);
     setForm({ op });
   };
 
@@ -319,6 +320,7 @@ export function Editor({ id, onBack }: { id: string; onBack: () => void }) {
   const stepStat = (rep: StepReport | undefined) => {
     if (!rep) return '';
     const parts: string[] = [];
+    if (rep.added) parts.push(t('rowsAdded', { n: rep.added.toLocaleString() }));
     if (rep.removed) parts.push(t('rowsRemoved', { n: rep.removed }));
     if (rep.columnsDelta > 0) parts.push(t('colsAdded', { n: rep.columnsDelta }));
     if (rep.columnsDelta < 0) parts.push(t('colsRemoved', { n: -rep.columnsDelta }));
@@ -495,7 +497,7 @@ export function Editor({ id, onBack }: { id: string; onBack: () => void }) {
         {project.source && (
           <aside className="panel">
             {form ? (
-              <StepForm key={`${form.op}:${col}:${at}`} op={form.op} table={base} column={col} onPreview={setPreview} onApply={addStep} onCancel={() => (setForm(null), setPreview(null))} />
+              <StepForm key={`${form.op}:${col}:${at}`} op={form.op} other={form.other} hereName={project.source.name} table={base} column={col} onPreview={setPreview} onApply={addStep} onCancel={() => (setForm(null), setPreview(null))} />
             ) : (
               <ColumnPanel table={shown} column={col} onAction={action} onCluster={() => setDialog('cluster')} onSelect={setCol} />
             )}
@@ -505,6 +507,16 @@ export function Editor({ id, onBack }: { id: string; onBack: () => void }) {
 
       {dialog === 'ai' && <AIDialog onClose={() => setDialog(null)} />}
       {dialog === 'import' && <ImportDialog replacing={!!project.source} onClose={() => setDialog(null)} onImport={importData} />}
+      {(dialog === 'join' || dialog === 'append') && (
+        <ImportDialog
+          title={t(dialog === 'join' ? 'secondJoin' : 'secondAppend')}
+          onClose={() => setDialog(null)}
+          onImport={async (f) => {
+            const other = await api.readTable(f);
+            setForm({ op: dialog, other });
+          }}
+        />
+      )}
       {dialog === 'cluster' && col !== null && (
         <ClusterDialog
           table={base}

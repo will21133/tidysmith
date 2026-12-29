@@ -51,6 +51,8 @@ export const STEP_OPS = [
   'sort',
   'split',
   'merge',
+  'join',
+  'append',
   'rename',
   'delete_columns',
   'move_column',
@@ -62,6 +64,17 @@ export const FILTER_TESTS = ['equals', 'not_equals', 'contains', 'not_contains',
 export type FilterTest = (typeof FILTER_TESTS)[number];
 
 const base = { id, note: z.string().max(2000).default('') };
+
+/** A second table, kept inside the step that uses it */
+export const MAX_OTHER_CELLS = 1_000_000;
+export const otherSchema = z
+  .object({ name: z.string().max(300), columns: z.array(colName).min(1).max(MAX_COLS), rows: z.array(z.array(z.any())).max(MAX_ROWS) })
+  .superRefine((o, ctx) => {
+    const bad = (message: string) => ctx.addIssue({ code: 'custom', message });
+    if (o.rows.length * o.columns.length > MAX_OTHER_CELLS) return bad(`the second table is too large (over ${MAX_OTHER_CELLS.toLocaleString('en')} cells)`);
+    if (new Set(o.columns.map((c) => c.toLowerCase())).size !== o.columns.length) return bad('the second table has two columns with the same name');
+    for (const [i, row] of o.rows.entries()) for (const v of row) if (row.length > o.columns.length || !(v === null || (typeof v === 'string' && v.length <= 100_000) || (typeof v === 'number' && Number.isFinite(v)))) return bad(`row ${i + 1} of the second table is not valid`);
+  });
 
 export const stepSchema = z.discriminatedUnion('op', [
   z.object({ ...base, op: z.literal('trim'), ...target, collapse: z.boolean().default(true) }),
@@ -137,6 +150,31 @@ export const stepSchema = z.discriminatedUnion('op', [
     keepOriginal: z.boolean().default(false),
   }),
   z.object({ ...base, op: z.literal('merge'), columns: z.array(colName).min(2).max(50), separator: text.default(' '), name: colName, keepOriginal: z.boolean().default(false), skipEmpty: z.boolean().default(true) }),
+  z.object({
+    ...base,
+    op: z.literal('join'),
+    other: otherSchema,
+    /** Columns whose values say which rows belong together */
+    on: z.array(z.object({ here: colName, there: colName })).min(1).max(8),
+    /** left: every row of this table; both: only rows found in both; all: also the rows that are only in the other table */
+    kind: z.enum(['left', 'both', 'all']).default('left'),
+    match: z.enum(['loose', 'exact']).default('loose'),
+    /** When a key occurs more than once in the other table */
+    many: z.enum(['first', 'all']).default('first'),
+    /** Columns to bring in; none listed means all but the keys */
+    take: cols.default([]),
+  }),
+  z.object({
+    ...base,
+    op: z.literal('append'),
+    other: otherSchema,
+    /** Also add the columns that only the other table has */
+    newColumns: z.boolean().default(true),
+    /** Name of a column that says where each row comes from; empty for none */
+    sourceColumn: z.string().max(300).default(''),
+    /** What that column says for the rows that were already there */
+    hereName: z.string().max(300).default(''),
+  }),
   z.object({ ...base, op: z.literal('rename'), column: colName, to: colName }),
   z.object({ ...base, op: z.literal('delete_columns'), columns: z.array(colName).min(1).max(MAX_COLS) }),
   z.object({ ...base, op: z.literal('move_column'), column: colName, to: z.number().int().min(0).max(MAX_COLS) }),
@@ -149,6 +187,7 @@ export const stepSchema = z.discriminatedUnion('op', [
   }),
 ]);
 
+export type OtherTable = Omit<z.infer<typeof otherSchema>, 'rows'> & { rows: Cell[][] };
 export type Step = z.infer<typeof stepSchema>;
 export type StepOf<K extends StepOp> = Extract<Step, { op: K }>;
 

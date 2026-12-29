@@ -1,7 +1,7 @@
 // Right-hand panel: what a column holds, what looks wrong, and the steps to fix it.
 // With no column selected it shows the whole table and the row-level steps.
 import { useMemo } from 'react';
-import { AlertTriangle, ArrowDownUp, Columns2, Combine, Eraser, Filter, Hash, CalendarDays, Type, Replace, Scissors, PenLine, Trash2, Rows3, CopyMinus, Ban, PaintBucket, Heading, MoveHorizontal, CaseSensitive } from 'lucide-react';
+import { AlertTriangle, ArrowDownUp, Columns2, Combine, Eraser, Filter, Hash, CalendarDays, Type, Replace, Scissors, PenLine, Trash2, Rows3, Rows4, Table2, CopyMinus, Ban, PaintBucket, Heading, MoveHorizontal, CaseSensitive } from 'lucide-react';
 import type { StepOp, Table } from '../../core/model.ts';
 import { profileColumn, profileTable, type Issue } from '../../core/profile.ts';
 import { loc, t, type Key } from './i18n.ts';
@@ -72,6 +72,8 @@ export function ColumnPanel({ table, column, onAction, onCluster, onSelect }: { 
             <Action icon={<Rows3 size={14} />} label={t('opDropEmpty')} onClick={() => onAction('drop_empty_rows')} />
             <Action icon={<CopyMinus size={14} />} label={t('opDedupe')} onClick={() => onAction('dedupe')} />
             <Action icon={<Filter size={14} />} label={t('opFilter')} onClick={() => onAction('filter')} />
+            <Action icon={<Table2 size={14} />} label={t('opJoin')} onClick={() => onAction('join')} />
+            <Action icon={<Rows4 size={14} />} label={t('opAppend')} onClick={() => onAction('append')} />
             <Action icon={<Combine size={14} />} label={t('opMerge')} onClick={() => onAction('merge')} />
             <Action icon={<Eraser size={14} />} label={t('opTrim')} onClick={() => onAction('trim')} />
             <Action icon={<Ban size={14} />} label={t('opMissing')} onClick={() => onAction('missing')} />
@@ -191,6 +193,7 @@ export function ColumnPanel({ table, column, onAction, onCluster, onSelect }: { 
         <div className="actions">
           <Action icon={<PenLine size={14} />} label={t('opRename')} onClick={() => onAction('rename')} />
           <Action icon={<Scissors size={14} />} label={t('opSplit')} onClick={() => onAction('split')} />
+          <Action icon={<Table2 size={14} />} label={t('opJoin')} onClick={() => onAction('join')} />
           <Action icon={<Columns2 size={14} />} label={t('opMerge')} onClick={() => onAction('merge')} />
           <Action icon={<MoveHorizontal size={14} />} label={t('opMove')} onClick={() => onAction('move_column')} />
           <Action icon={<Trash2 size={14} />} label={t('opDelete')} onClick={() => onAction('delete_columns', { columns: [prof.name] })} />

@@ -13,7 +13,7 @@ import { toDelimited } from '../core/csv.ts';
 import { applyRecipe } from '../core/steps.ts';
 import { recipeMarkdown } from '../core/describe.ts';
 import { exampleProject } from './example.ts';
-import { inspectFile, readSource } from './importer.ts';
+import { inspectFile, readOther, readSource } from './importer.ts';
 import { writeXlsx } from './xlsx.ts';
 import { Store, APP_ROOT } from './store.ts';
 import { z } from 'zod';
@@ -278,6 +278,8 @@ export function makeServer(store: Store, port: number) {
     ],
     // Look at a file before importing (sheets, delimiter, first rows)
     ['POST', /^\/api\/inspect-file$/, (_m, b) => inspectFile(String(b.fileName ?? ''), fileData(b), readOpts(b))],
+    // A second table for a join or append step
+    ['POST', /^\/api\/read-table$/, (_m, b) => readOther(String(b.fileName ?? 'table'), fileData(b), readOpts(b))],
     // Replace the original data of a project; the steps stay and are replayed on the new data
     [
       'POST',

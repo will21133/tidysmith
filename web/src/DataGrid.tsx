@@ -1,5 +1,6 @@
 // Read-only table view of the data at one point in the recipe. Only the visible rows and
 // columns are drawn, so large files stay fast. Cells changed by the chosen step are marked.
+import { ADDED } from '../../core/join.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cellText, type Cell, type Table } from '../../core/model.ts';
 import { kindOf } from '../../core/parse.ts';
@@ -126,7 +127,7 @@ export function DataGrid({
         </div>
         {rows.map((r) => (
           <div key={r} className="dgrid-row" style={{ top: HEAD_H + r * ROW_H, width: NUM_W + table.columns.length * COL_W }}>
-            <div className="dgrid-num" style={{ width: NUM_W }} title={`#${table.src[r] + 1}`}>
+            <div className="dgrid-num" style={{ width: NUM_W }} title={table.src[r] >= ADDED ? t('addedRow') : `#${table.src[r] + 1}`}>
               {r + 1}
             </div>
             {cols.map((c) => {

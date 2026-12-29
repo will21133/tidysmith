@@ -227,6 +227,7 @@ test('every step has a description in both languages and a methods text', () => 
     map_values: { column: 'a', mapping: [{ from: ['x'], to: 'y' }] }, set_cell: { column: 'a', row: 0, value: 'v' }, drop_empty_rows: {}, dedupe: {},
     filter: { column: 'a', test: 'gt', value: '1' }, sort: { column: 'a' }, split: { column: 'a', separator: ',' }, merge: { columns: ['a', 'b'], name: 'c' },
     rename: { column: 'a', to: 'b' }, delete_columns: { columns: ['a'] }, move_column: { column: 'a', to: 1 }, header_row: { row: 0 },
+    join: { other: { name: 'b.csv', columns: ['a', 'z'], rows: [['1', '2']] }, on: [{ here: 'a', there: 'a' }] }, append: { other: { name: 'b.csv', columns: ['a'], rows: [['1']] } },
   };
   assert.deepEqual(Object.keys(samples).sort(), [...STEP_OPS].sort());
   for (const [op, extra] of Object.entries(samples)) {

@@ -1,6 +1,6 @@
 // Read a data file (CSV, TSV, text, Excel) into the original table of a project.
 import { extname } from 'node:path';
-import { cleanHeaders, UserError, type Cell, type Source } from '../core/model.ts';
+import { cleanHeaders, MAX_OTHER_CELLS, UserError, type Cell, type OtherTable, type Source } from '../core/model.ts';
 import { decodeBytes, parseDelimited, toRaw } from '../core/csv.ts';
 import { readXlsx, xlsxSheetNames } from './xlsx.ts';
 
@@ -77,6 +77,14 @@ export function readSource(name: string, buf: Buffer, opts: ReadOptions = {}): S
     columns: t.header,
     rows: t.rows.map((r) => r.map((v) => (v === '' ? null : v))),
   };
+}
+
+/** A second table for a join or append step, called by its file and sheet. */
+export function readOther(name: string, buf: Buffer, opts: ReadOptions = {}): OtherTable {
+  const s = readSource(name, buf, opts);
+  if (!s.columns.length || !s.rows.length) throw new UserError('This table has no rows.', '这张表没有数据行。');
+  if (s.rows.length * s.columns.length > MAX_OTHER_CELLS) throw new UserError('This second table is too large (over a million cells). Remove the columns you do not need first.', '第二张表太大（超过一百万个单元格）。请先删掉不需要的列。');
+  return { name: (opts.sheet && s.sheet ? `${name} · ${s.sheet}` : name).slice(0, 300), columns: s.columns, rows: s.rows };
 }
 
 /** A source from inline columns (MCP, tests). */

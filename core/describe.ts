@@ -72,7 +72,7 @@ export function stepTitle(s: Step, lang: Lang): string {
     }
     case 'set_cell': {
       const was = s.was === undefined ? '' : zh ? `（原为 ${q(String(s.was ?? ''), lang)}）` : ` (was ${q(String(s.was ?? ''), lang)})`;
-      return zh ? `将 ${q(s.column, lang)} 中原始数据第 ${s.row + 1} 行改为 ${q(String(s.value ?? ''), lang)}${was}` : `Set ${q(s.column, lang)} in original row ${s.row + 1} to ${q(String(s.value ?? ''), lang)}${was}`;
+      return zh ? `将 ${q(s.column, lang)} 中${s.row >= 1_000_000 ? '后来加入的一行' : `原始数据第 ${s.row + 1} 行`}改为 ${q(String(s.value ?? ''), lang)}${was}` : `Set ${q(s.column, lang)} in ${s.row >= 1_000_000 ? 'an added row' : `original row ${s.row + 1}`} to ${q(String(s.value ?? ''), lang)}${was}`;
     }
     case 'drop_empty_rows':
       return zh ? '删除空行' : 'Remove empty rows';
@@ -92,6 +92,17 @@ export function stepTitle(s: Step, lang: Lang): string {
       return zh ? `按 ${q(s.separator, lang)} 拆分 ${q(s.column, lang)}` : `Split ${q(s.column, lang)} at ${q(s.separator, lang)}`;
     case 'merge':
       return zh ? `合并 ${list(s.columns, lang)} 为 ${q(s.name, lang)}` : `Merge ${list(s.columns, lang)} into ${q(s.name, lang)}`;
+    case 'join': {
+      const keys = s.on.map((k) => (k.here === k.there ? q(k.here, lang) : `${q(k.here, lang)} = ${q(k.there, lang)}`)).join(zh ? '、' : ' and ');
+      const what = s.take.length ? list(s.take, lang) : zh ? '所有列' : 'all columns';
+      const size = zh ? `${s.other.rows.length} 行` : `${s.other.rows.length} rows`;
+      const kind = { left: ['', ''], both: [', keeping only rows found in both tables', '，只保留两张表都有的行'], all: [', and add the rows found only there', '，并加上只在那张表里有的行'] }[s.kind];
+      const many = s.many === 'all' ? [', repeating rows with several matches', '，多个对应时逐一列出'] : ['', ''];
+      const exact = s.match === 'exact' ? [', exact match', '，须完全一致'] : ['', ''];
+      return zh ? `按 ${keys} 从${q(s.other.name, lang)}（${size}）带入${what}${kind[1]}${many[1]}${exact[1]}` : `Look up ${what} in ${q(s.other.name, lang)} (${size}) by ${keys}${kind[0]}${many[0]}${exact[0]}`;
+    }
+    case 'append':
+      return zh ? `在下面接上${q(s.other.name, lang)}的 ${s.other.rows.length} 行` : `Add the ${s.other.rows.length} rows of ${q(s.other.name, lang)} underneath`;
     case 'rename':
       return zh ? `将 ${q(s.column, lang)} 重命名为 ${q(s.to, lang)}` : `Rename ${q(s.column, lang)} to ${q(s.to, lang)}`;
     case 'delete_columns':
