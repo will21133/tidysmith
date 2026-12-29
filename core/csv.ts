@@ -2,6 +2,39 @@
 // text into numbers or dates is a cleaning step the user can see and undo.
 import { cleanHeaders, MAX_COLS, MAX_ROWS, UserError, cellText, type Cell, type Table } from './model.ts';
 
+/**
+ * Whether bytes that are no UTF-8 are Chinese (GB18030) rather than Western European (Windows-1252).
+ * Chinese characters are pairs of high bytes, often several in a row; in European words a high byte mostly stands alone among ASCII letters.
+ */
+export function looksChinese(b: Uint8Array): boolean {
+  const letter = (c: number | undefined) => c !== undefined && ((c >= 65 && c <= 90) || (c >= 97 && c <= 122));
+  let chinese = 0;
+  let western = 0;
+  const n = Math.min(b.length, 200_000);
+  for (let i = 0; i < n; i++) {
+    if (b[i] < 0x80) continue;
+    let j = i;
+    while (j < b.length && b[j] >= 0x80) j++;
+    const [x, y] = [b[i], b[i + 1]];
+    const before = letter(b[i - 1]);
+    const after = letter(b[j]);
+    // Three and more in a row do not occur in European words
+    if (j - i > 2) chinese += (j - i) >> 1;
+    // One alone: é. Before a sign such as _ it may also be the first half of a rare Chinese character
+    else if (j - i === 1) western += b[j] >= 0x40 && b[j] <= 0x7e && !after ? 0 : 1;
+    // Two accented letters inside a word, a doubled one at its end, or "¡Él": HÄÄT, SÄÄ
+    else if ((before && after) || ((before || after) && x === y) || (x === 0xa1 && after && [0xc1, 0xc9, 0xcd, 0xd3, 0xda].includes(y))) western++;
+    // Punctuation, Greek and the 3755 common characters
+    else if (y >= 0xa1 && ((x >= 0xa1 && x <= 0xa9) || (x >= 0xb0 && x <= 0xd7))) chinese++;
+    // Rare characters next to a letter look like two accented letters: pää
+    else if (before || after) western++;
+    else chinese++;
+    i = j;
+  }
+  // A tie speaks for Chinese: a column of European words gives far more single letters
+  return chinese > 0 && chinese >= western && !new TextDecoder('gb18030').decode(b.subarray(0, n)).slice(0, -2).includes('\ufffd');
+}
+
 /** Decode file bytes: BOM, UTF-8, UTF-16, else GB18030 (Chinese Excel), else Windows-1252. */
 export function decodeBytes(buf: Uint8Array): { text: string; encoding: string } {
   if (buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) return { text: new TextDecoder('utf-8').decode(buf.subarray(3)), encoding: 'utf-8' };
@@ -12,11 +45,8 @@ export function decodeBytes(buf: Uint8Array): { text: string; encoding: string }
   } catch {
     /* not UTF-8 */
   }
-  try {
-    return { text: new TextDecoder('gb18030', { fatal: true }).decode(buf), encoding: 'gb18030' };
-  } catch {
-    return { text: new TextDecoder('windows-1252').decode(buf), encoding: 'windows-1252' };
-  }
+  const encoding = looksChinese(buf) ? 'gb18030' : 'windows-1252';
+  return { text: new TextDecoder(encoding).decode(buf), encoding };
 }
 
 /** Split delimited text into rows of fields. Handles quotes, escaped quotes, CRLF and a BOM. */
