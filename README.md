@@ -10,7 +10,7 @@ You can clean a table in Excel by hand. The trouble starts afterwards: nobody re
 
 Here the original file is never touched. Every repair becomes a step in a list on the left. You can look at the table before and after a step, remove it, change the order, or save the whole list and run it on next month's file. The list can also be exported as text for your methods section.
 
-It repairs stray spaces, spellings that mean the same thing, dates in five formats, numbers such as `¥1,200`, `1.234,5` or `3.5 kg`, missing values written as `N/A` or `-`, and duplicate rows.
+It repairs stray spaces, spellings that mean the same thing, dates in five formats, numbers such as `¥1,200`, `1.234,5` or `3.5 kg`, missing values written as `N/A` or `-`, and duplicate rows. It can also bring in columns from a second table, for example the marks for a list of students, and tells you which rows found no match.
 
 ## What it leaves to you
 
@@ -22,13 +22,13 @@ Cells it cannot convert are listed, not silently emptied.
 
 ## Is it the right tool?
 
-[OpenRefine](https://openrefine.org) is free and more powerful, especially for large amounts of text, and takes longer to learn. Power Query comes with Excel, records steps as well and can join tables. Tidysmith cannot join tables or run formulas, and stops at 500,000 rows. It is for people who want to clean one messy table this afternoon and be able to say what they did.
+[OpenRefine](https://openrefine.org) is free and more powerful, especially for large amounts of text, and takes longer to learn. Power Query comes with Excel, records steps as well and connects to databases. Tidysmith has no formulas and stops at 500,000 rows. It is for people who want to clean one messy table this afternoon and be able to say what they did.
 
 ## Install
 
 [Download](https://github.com/will21133/tidysmith/releases/latest) `arm64.dmg` for a Mac with an M-series chip, `x86_64.dmg` for a Mac with Intel, or `x64-setup.exe` for Windows 10 or 11. For Linux there is a `.deb` (Ubuntu 22.04 or newer) and an `.AppImage`.
 
-The first start brings a warning, because I have not bought a developer certificate. Mac: **System Settings → Privacy & Security → Open Anyway**. Windows: **More info → Run anyway**. The installers are built in public by [GitHub Actions](https://github.com/will21133/tidysmith/actions) from the code here. It works offline and has no account.
+The first start brings a warning, because I have not bought a developer certificate. Mac: **System Settings → Privacy & Security → Open Anyway**. Windows: **More info → Run anyway**. The installers are built in public by [GitHub Actions](https://github.com/will21133/tidysmith/actions) from the code here. It works offline and has no account. It goes online only when you ask it to check for a new version, and then it asks GitHub for the version number and nothing more.
 
 ## With an AI assistant
 
@@ -43,7 +43,7 @@ Select the column and choose **To dates**. Tidysmith reads most written forms an
 Yes. Save the recipe (steps menu → Save recipe), and next time use **Replace data** with the new file (the steps are kept and replayed) or **Use recipe** in a new project.
 
 **Is my data uploaded anywhere?**
-No. Tidysmith works completely offline. Projects are stored in `Documents/Tidysmith`; your original file is only read.
+No. Tidysmith does its work offline. Projects are stored in `Documents/Tidysmith`; your original file is only read.
 
 <details>
 <summary><b>Everything it can do, in detail</b></summary>
@@ -57,6 +57,7 @@ No. Tidysmith works completely offline. Projects are stored in `Documents/Tidysm
 | **Numbers** | "1,234.5", "1.234,5" (decimal comma, detected per column), "$3.20", "¥1,200", "(45)", "−7", "12 %" (as 12 or 0.12), "3.5 kg" (units ignored), "1.1k", "1.2万". Cells that are not numbers are listed, not silently dropped. |
 | **Dates** | ISO, "05/03/2024" (day-first or month-first, detected or chosen), "5 Mar 2024", "March 5, 2024", "20240305", "2024年3月5日", times with AM/PM or 上午/下午, and Excel serial numbers → `YYYY-MM-DD`. |
 | **Rows and columns** | Remove empty or duplicate rows (whole row or by key columns, optionally ignoring case), filter rows (15 conditions), sort, split a column, merge columns, rename, delete, move, use a row as the header. |
+| **Two tables** | Look up columns in a second file by one or more keys (keep all rows, only those found in both, or all of both), or add a second file underneath with columns matched by name. Rows without a match and keys that occur twice are reported. The second table is stored in the step, so the recipe stays complete. |
 | **Steps** | Live preview of every step before you apply it (cells changed, rows removed, before → after examples, warnings). Click a step to see the table after it. Undo and redo. Notes on steps. |
 | **Export** | CSV (UTF-8 with BOM so Excel shows accents and Chinese correctly), Excel `.xlsx`, TSV, the recipe (JSON) and a methods description (Markdown, English or Chinese). |
 | **Projects** | Autosave; one `.tidysmith` file per project (plain JSON) holding the original data and the steps. |
