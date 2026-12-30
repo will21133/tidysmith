@@ -2,7 +2,7 @@
 
 For the spreadsheet with “New York”, “new york” and “New-York” in one column. Tidysmith finds such things, shows what a repair would change, and writes down every step. Free, for Mac and Windows.
 
-[**Download**](https://github.com/will21133/tidysmith/releases/latest) · [中文](docs/README.zh-CN.md)
+[**Use it in the browser**](https://will21133.github.io/tidysmith/online/) · [**Download**](https://github.com/will21133/tidysmith/releases/latest) · [中文](docs/README.zh-CN.md)
 
 ![A survey table, the problems found in the City column, the spellings it suggests to merge, and the table afterwards](docs/images/demo.gif)
 

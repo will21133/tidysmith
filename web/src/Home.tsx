@@ -8,6 +8,7 @@ import { Confirm, Menu, toast } from './ui.tsx';
 import { AIDialog, ImportDialog } from './dialogs.tsx';
 import exampleEn from './images/example-en.png';
 import exampleZh from './images/example-zh.png';
+import { DesktopLink, ONLINE } from './online.tsx';
 
 export function Home({ onOpen }: { onOpen: (id: string) => void }) {
   const lang = useLang();
@@ -58,14 +59,14 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
           <Logo /> Tidysmith
         </span>
         <span className="spacer" />
-        <button type="button" className="tb-btn" onClick={() => setAi(true)}>
+        {ONLINE ? <DesktopLink app="tidysmith" className="tb-btn" size={15} /> : (<button type="button" className="tb-btn" onClick={() => setAi(true)}>
           <Plug size={15} />
           {t('connectAI')}
-        </button>
-        <button type="button" className="tb-btn" onClick={() => api.openDataFolder().catch((e) => toast(errText(e), 'error'))}>
+        </button>)}
+        {!ONLINE && (<button type="button" className="tb-btn" onClick={() => api.openDataFolder().catch((e) => toast(errText(e), 'error'))}>
           <FolderOpen size={15} />
           {t('dataFolder')}
-        </button>
+        </button>)}
         <button type="button" className="tb-btn lang" onClick={() => setLang(getLang() === 'zh' ? 'en' : 'zh')}>
           {lang === 'zh' ? 'EN' : '中文'}
         </button>

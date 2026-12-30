@@ -12,6 +12,7 @@ import { StepForm, type Preview } from './StepForm.tsx';
 import { ColumnPanel } from './ColumnPanel.tsx';
 import { AIDialog, ClusterDialog, ImportDialog, savedToast } from './dialogs.tsx';
 import { Logo } from './Home.tsx';
+import { DesktopLink, ONLINE } from './online.tsx';
 
 interface Snapshot {
   name: string;
@@ -365,10 +366,10 @@ export function Editor({ id, onBack }: { id: string; onBack: () => void }) {
         />
         <span className="spacer" />
         <span className={`save-status ${status}`}>{status === 'saving' ? t('saving') : status === 'error' ? t('saveFailed') : t('saved')}</span>
-        <button type="button" className="tb-btn" onClick={() => setDialog('ai')}>
+        {ONLINE ? <DesktopLink app="tidysmith" className="tb-btn" size={15} /> : (<button type="button" className="tb-btn" onClick={() => setDialog('ai')}>
           <Plug size={15} />
           {t('connectAI')}
-        </button>
+        </button>)}
         <button type="button" className="tb-btn lang" onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')}>
           {lang === 'zh' ? 'EN' : '中文'}
         </button>
